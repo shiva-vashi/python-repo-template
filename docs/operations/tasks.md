@@ -99,7 +99,8 @@ Every hour the worker removes:
 | `task_runs` | run: task, params, scope, tracking ID, priority, status, attempt, times, worker, PID, exit code, error, result |
 | `task_steps` | step of an attempt: name, status, start and finish times, error |
 
-Migrations are numbered SQL files in `src/app_template/core/db/migrations/`, applied in order at startup.
+Migrations are numbered SQL files in `src/app_template/core/db/migrations/`, applied in order at startup; a feature
+with its own tables adds its own folder to `tasks.MIGRATIONS` (see [Adding a task](../template/adding-a-task.md)).
 
 ## Declaring a task
 
@@ -128,3 +129,4 @@ Declare tasks in `src/app_template/tasks.py`: the function only wires services (
 an ops feature, as `word-count` does with `ops/reports/`. Options on `task(...)`: `needs_scope`, `exclusive`, `supports_dry_run`, `priority` (the default when the caller gives
 none), `max_attempts` and `timeout_seconds` (override the `tasks` settings). Pass the step's `log` to everything the
 step calls, so their events carry the run's IDs.
+[Adding a task](../template/adding-a-task.md) walks through a whole feature.

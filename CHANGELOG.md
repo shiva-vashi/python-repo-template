@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Template guides (phase 5):** [Creating a project](docs/template/creating-a-project.md),
+  [Adding a task](docs/template/adding-a-task.md), [Adding an interface](docs/template/adding-an-interface.md),
+  [Layers](docs/template/layers.md) and [Updating from the template](docs/template/updating-from-the-template.md),
+  linked from `docs/INDEX.md` and the README.
 - **Interfaces (phase 4):** one `app-template` command (also `python -m app_template`); `main.py` only picks the
   interface. The **console** queues runs (`run`, with `--now` to run here or `--wait` for a worker), lists and shows
   them (`runs`, `queue`, `show`, `--json`), cancels and re-prioritises them, runs the **worker**, shows the config
