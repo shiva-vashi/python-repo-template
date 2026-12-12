@@ -13,6 +13,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `pyproject.toml`, `uv.lock` and `CHANGELOG.md` in a pull request, merging `stage` into `main` and running
   **Create Release**, with a fix for each of its errors. Every *Validate inputs* error in `create-release.yml` now
   ends with a link to that page on the branch being released.
+- **Checks in the pull request body:** the pull request template has a new **Checks** section, between
+  `<!-- pr-body:checks:start/end -->` markers, that CI fills in with one box per check for the latest commit: ruff
+  lint and format, mypy, tests with coverage, actionlint, CodeQL, Dependency Review, the dependency audit and the
+  source-branch rule, plus whether `CHANGELOG.md` has a new entry and whether a page under `docs/` changed. Each box
+  shows ✅ passed, ❌ failed, ⏳ running or ➖ not run, with a link to its job, and resets on every push. Written by
+  `.github/scripts/pr_checks.py`. See [Pull request body](docs/reference/development-commands.md#pull-request-body).
+
+### Changed
+
+- **`Update pull request body` moved to its own workflow, `pr-body.yml`:** it now runs when a CI workflow starts or
+  finishes for a pull request (`workflow_run`), instead of on the push, so it can report the checks. It also updates
+  pull requests from forks and Dependabot, which it used to skip: their bodies get the checks section appended.
+  `create-pr.yml` now only runs by hand. The four checklist items CI now verifies left the template's **Checklist**,
+  which keeps "New behavior has tests" and "No secrets committed". `pr-body.sh` keeps the template's
+  `<!-- pr-body:... -->` markers when it fills a body. `pr-body.yml` only starts working once it is on `main`.
 
 ## [1.0.0] - 2026-12-12
 

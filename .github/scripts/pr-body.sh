@@ -2,7 +2,8 @@
 # Builds a pull request body from .github/pull_request_template.md. Under "What and why" it puts the
 # CHANGELOG.md lines that <head-ref> adds over <base-ref>, under their "### Added"-style headings, between two
 # hidden markers. With --update it rewrites only the lines between those markers in an existing body, so the rest
-# (testing notes, ticked checklist boxes) stays as written. Used by create-pr.yml; run it locally to preview a body.
+# (testing notes, ticked checklist boxes) stays as written. Used by create-pr.yml and pr-body.yml; run it locally to
+# preview a body. The template's <!-- pr-body:checks:start/end --> section is kept for pr_checks.py to fill.
 #
 # Usage: .github/scripts/pr-body.sh <base-ref> <head-ref> [issue-number] > body.md
 #        .github/scripts/pr-body.sh --update <body-file> <base-ref> <head-ref> > body.md
@@ -70,11 +71,11 @@ if [ -n "$update_file" ]; then
   exit 0
 fi
 
-# Fill the template: drop its one-line <!-- hints -->, put the issue link and the changes (between the markers)
-# under "## What and why", then squeeze the blank lines the removed hints leave behind.
+# Fill the template: drop its one-line <!-- hints --> (but keep <!-- pr-body:... --> markers), put the issue link and
+# the changes (between the markers) under "## What and why", then squeeze the blank lines the removed hints leave behind.
 awk -v changes="$changes" -v issue="$issue" -v start="$start_marker" -v end="$end_marker" '
   { sub(/\r$/, "") }
-  /^[[:space:]]*<!--.*-->[[:space:]]*$/ { next }
+  /^[[:space:]]*<!--.*-->[[:space:]]*$/ && !/^<!-- pr-body:/ { next }
   { print }
   $0 == "## What and why" {
     print ""

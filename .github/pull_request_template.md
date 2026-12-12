@@ -8,11 +8,13 @@
 
 <!-- Tests added or updated, and what you checked by hand. -->
 
+## Checks
+
+<!-- pr-body:checks:start -->
+_Filled in by CI when the checks start._
+<!-- pr-body:checks:end -->
+
 ## Checklist
 
-- [ ] `uv run ruff check .`, `uv run ruff format --check .` and `uv run python -m mypy` pass
-- [ ] `uv run python -m pytest --cov` passes (coverage at least 80%)
 - [ ] New behavior has tests
-- [ ] Updated the affected doc page and its `last_updated` date
-- [ ] Added an entry under `[Unreleased]` in `CHANGELOG.md`
 - [ ] No secrets, `config.local.json` or runtime files (`var/`) committed
