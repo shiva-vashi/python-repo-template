@@ -46,6 +46,7 @@ CHECKS = (
     Check("Workflow lint (actionlint)", "Workflow Lint", "actionlint"),
     Check("CodeQL", "CodeQL", "Analyze"),
     Check("Dependency review", "Dependency Review", "Dependency Review"),
+    Check("Version is bumped", "Version Bump", "Version bumped"),
     # The job has continue-on-error, so it always passes; the step shows the real result.
     Check("Dependency audit (report only)", "Dependency audit", "pip-audit (report only)", "Audit uv.lock"),
     Check("Source branch is `stage`", "Enforce Branch Rule", "Source must be stage"),

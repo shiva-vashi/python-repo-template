@@ -41,6 +41,7 @@ The workflows in `.github/workflows/`:
 | `audit.yml` | `pip-audit (report only)` | changes to `pyproject.toml` or `uv.lock`, Mondays | reports known advisories in the runtime packages; never blocks |
 | `codeql.yml` | `Analyze (python)`, `Analyze (actions)` | pull requests and pushes to `main` and `stage`, Mondays | CodeQL security scan of the code and the workflow files; results under **Security › Code scanning** |
 | `dependency-review.yml` | `Dependency Review` | pull requests to `main` and `stage` | fails when a pull request adds a dependency with a known high or critical vulnerability |
+| `version-bump.yml` | `Version bumped` | pull requests to `main` | fails unless `[project].version` in `pyproject.toml` is higher than on the base branch |
 | `actionlint.yml` | `actionlint` | changes to `.github/workflows/` | lints the workflow files, `run:` scripts included |
 | `enforce-branch-rule.yml` | `Source must be stage` | pull requests to `main` | fails unless the pull request comes from this repository's `stage` |
 | `dependabot-auto-merge.yml` | `Auto-merge Dependabot PRs` | Dependabot pull requests to `stage` | approves patch and minor updates and turns on auto-merge; majors wait for a person |
@@ -55,7 +56,7 @@ Security they're skipped instead of failing.
 ### Pull request body
 
 **Update pull request body** (`pr-body.yml`) runs each time `Build and Test`, `Workflow Lint`, `Dependency audit`,
-`CodeQL`, `Dependency Review` or `Enforce Branch Rule` starts or finishes for a pull request. It rewrites two
+`CodeQL`, `Dependency Review`, `Enforce Branch Rule` or `Version Bump` starts or finishes for a pull request. It rewrites two
 generated sections of the body and leaves the rest (your testing notes, the ticked **Checklist** boxes) as written:
 
 - **CHANGELOG:** the branch's new CHANGELOG entries, between `<!-- pr-body:changelog:start -->` and
@@ -70,7 +71,7 @@ generated sections of the body and leaves the rest (your testing notes, the tick
 | `[x] ✅` | passed |
 | `[ ] ❌` | failed or was cancelled; also a branch with no new CHANGELOG entry |
 | `[ ] ⏳` | queued or running, or a fork's run waiting for a maintainer's approval |
-| `[x] ➖` | not run for this change (`actionlint` and the audit only run when their files change, `Source must be stage` only on pull requests into `main`), skipped (CodeQL and Dependency Review in a private repository), or no page under `docs/` changed |
+| `[x] ➖` | not run for this change (`actionlint` and the audit only run when their files change, `Source must be stage` and `Version bumped` only on pull requests into `main`), skipped (CodeQL and Dependency Review in a private repository), or no page under `docs/` changed |
 
 Every push resets the boxes to ⏳ as the checks start again. Not-run checks are ticked, so a pull request whose checks
 all pass shows its task list as complete. The boxes are for reading only: merges are still gated by the rulesets'
