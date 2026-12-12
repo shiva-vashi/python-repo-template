@@ -33,9 +33,11 @@ jobs:
             exit 1
           fi
 
-      - name: Check out code
+      # The sync pull request targets stage, because main only accepts merges from stage.
+      - name: Check out stage
         uses: actions/checkout@v7
         with:
+          ref: stage
           token: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
           persist-credentials: false
 
@@ -51,7 +53,9 @@ jobs:
         uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # v2.6.0
         with:
           source_repo_path: shiva-vashi/python-repo-template
-          upstream_branch: main
+          # source_branch: the template's branch to pull; upstream_branch: this project's branch the PR targets.
+          source_branch: main
+          upstream_branch: stage
           source_gh_token: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
           target_gh_token: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
           pr_title: "Template sync: changes from python-repo-template"

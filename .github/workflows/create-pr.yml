@@ -1,0 +1,138 @@
+name: Create Pull Request
+
+# Opens a pull request whose body follows .github/pull_request_template.md, with the CHANGELOG.md entries the source
+# branch adds under "What and why" (built by .github/scripts/pr-body.sh). If an open pull request already exists for
+# the same branches, its title and body are updated instead.
+#
+# Pull requests opened with GITHUB_TOKEN don't start other workflows, so CI wouldn't run on them. Add a PR_TOKEN
+# secret (fine-grained token: Contents read, Pull requests write) to avoid that, and allow it under
+# Settings › Actions › General › "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Branch with the changes"
+        required: true
+        type: string
+      target_branch:
+        description: "Branch to merge into (PRs into main must come from stage)"
+        required: true
+        type: choice
+        default: stage
+        options:
+          - stage
+          - main
+      title:
+        description: "Pull request title"
+        required: true
+        type: string
+      issue:
+        description: "Issue number this fixes (optional, digits only)"
+        required: false
+        type: string
+      draft:
+        description: "Open as a draft"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: create-pr-${{ inputs.source_branch }}-${{ inputs.target_branch }}
+  cancel-in-progress: false
+
+jobs:
+  create-pr:
+    name: Create or update pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Inputs reach the script through env, never ${{ }} inside run, so they can't inject shell commands.
+      - name: Validate inputs
+        env:
+          SOURCE: ${{ inputs.source_branch }}
+          TARGET: ${{ inputs.target_branch }}
+          TITLE: ${{ inputs.title }}
+          ISSUE: ${{ inputs.issue }}
+        run: |
+          SOURCE="$(echo "$SOURCE" | xargs)"
+          ISSUE="$(echo "$ISSUE" | xargs)"
+          if [ -z "$SOURCE" ] || ! git check-ref-format --branch "$SOURCE" > /dev/null 2>&1; then
+            echo "::error::'$SOURCE' is not a valid branch name."
+            exit 1
+          fi
+          if [ "$SOURCE" = "$TARGET" ]; then
+            echo "::error::The source and target branch are both '$TARGET'."
+            exit 1
+          fi
+          if [ "$TARGET" = "main" ] && [ "$SOURCE" != "stage" ]; then
+            echo "::error::Pull requests into main must come from stage (enforce-branch-rule.yml). Target stage instead."
+            exit 1
+          fi
+          if ! git ls-remote --exit-code --heads origin "$SOURCE" > /dev/null; then
+            echo "::error::Branch '$SOURCE' doesn't exist on origin. Push it first."
+            exit 1
+          fi
+          if [ -z "$(echo "$TITLE" | xargs)" ]; then
+            echo "::error::A title is required."
+            exit 1
+          fi
+          if [ -n "$ISSUE" ] && [[ ! "$ISSUE" =~ ^[0-9]+$ ]]; then
+            echo "::error::Issue must be a number, such as 12 (got '$ISSUE')."
+            exit 1
+          fi
+          git fetch --no-tags origin "$SOURCE" "$TARGET"
+          ahead="$(git rev-list --count "origin/$TARGET..origin/$SOURCE")"
+          if [ "$ahead" -eq 0 ]; then
+            echo "::error::'$SOURCE' has no commits that '$TARGET' doesn't have."
+            exit 1
+          fi
+          {
+            echo "SOURCE=$SOURCE"
+            echo "ISSUE=$ISSUE"
+          } >> "$GITHUB_ENV"
+
+      - name: Build pull request body
+        env:
+          TARGET: ${{ inputs.target_branch }}
+        run: |
+          bash .github/scripts/pr-body.sh "origin/$TARGET" "origin/$SOURCE" "$ISSUE" > pr-body.md
+          cat pr-body.md
+
+      - name: Create or update pull request
+        env:
+          GH_TOKEN: ${{ secrets.PR_TOKEN || github.token }}
+          HAS_PR_TOKEN: ${{ secrets.PR_TOKEN != '' }}
+          TARGET: ${{ inputs.target_branch }}
+          TITLE: ${{ inputs.title }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          if [ "$HAS_PR_TOKEN" != "true" ]; then
+            echo "::warning::No PR_TOKEN secret: the pull request is opened with GITHUB_TOKEN, so CI won't run on it until someone pushes to '$SOURCE'."
+          fi
+          TITLE="$(echo "$TITLE" | xargs)"
+          number="$(gh pr list --head "$SOURCE" --base "$TARGET" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$TITLE" --body-file pr-body.md
+            url="$(gh pr view "$number" --json url --jq .url)"
+            action="Updated"
+          else
+            args=(--head "$SOURCE" --base "$TARGET" --title "$TITLE" --body-file pr-body.md)
+            if [ "$DRAFT" = "true" ]; then args+=(--draft); fi
+            url="$(gh pr create "${args[@]}")"
+            action="Opened"
+          fi
+          {
+            echo "## $action pull request"
+            echo "- $url"
+            echo "- \`$SOURCE\` → \`$TARGET\`"
+          } >> "$GITHUB_STEP_SUMMARY"

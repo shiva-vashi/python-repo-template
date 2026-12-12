@@ -1,0 +1,43 @@
+name: Dependabot Auto-Merge
+
+# Approves Dependabot pull requests into stage whose largest change is a patch or minor update, and turns on
+# auto-merge, so they merge once the required checks pass. Major updates are left for a person to review; main only
+# takes merges from stage. Needs, in Settings › General, "Allow auto-merge", and in Settings › Actions › General,
+# "Allow GitHub Actions to create and approve pull requests" (turn that on for the organisation first). A ruleset on
+# stage with required status checks makes the merge wait for them.
+
+on:
+  pull_request:
+    branches: [stage]
+
+permissions:
+  contents: read
+
+jobs:
+  auto-merge:
+    name: Auto-merge Dependabot PRs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The pull request's author, not whoever started this run, so re-running it can't merge someone else's PR.
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # update-type is the largest change in the PR, so a grouped update with one major bump is left alone.
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Approve and enable auto-merge (patch and minor)
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr review --approve "$PR_URL"
+          gh pr merge --auto --squash "$PR_URL"

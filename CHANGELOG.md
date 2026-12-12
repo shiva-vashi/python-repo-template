@@ -9,6 +9,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **`stage` → `main` branch flow:** changes go into `stage` by pull request, and only `stage` merges into `main`.
+  `enforce-branch-rule.yml` fails any other pull request into `main` (check `Source must be stage`). CI, the audit,
+  CodeQL, Dependency Review and actionlint run on both branches; Dependabot's update pull requests and the template
+  sync pull request target `stage`. See [Branches](docs/reference/development-commands.md#branches).
+- **Security workflows:** `codeql.yml` (CodeQL for Python and the workflow files, `build-mode: none`, on pushes and
+  pull requests to `main` and `stage` and every Monday), `dependency-review.yml` (fails a pull request that adds a
+  dependency with a known high or critical vulnerability) and `actionlint.yml` (lints the workflow files when they
+  change). CodeQL and Dependency Review are skipped in a private repository, where they need GitHub Advanced
+  Security. See [Development commands](docs/reference/development-commands.md#ci).
+- **Dependabot auto-merge:** `dependabot-auto-merge.yml` (dependabot/fetch-metadata v3) approves Dependabot pull
+  requests into `stage` whose largest change is a patch or minor update and turns on auto-merge; major updates wait
+  for a person. It needs **Allow auto-merge** and **Allow GitHub Actions to create and approve pull requests**.
+- **Create Release:** `create-release.yml`, started by hand with a version and a branch, checks the version against
+  `pyproject.toml` and that the tag is new, runs CI on the branch's tip, then tags it `v<version>` and creates a
+  GitHub release from the CHANGELOG section. A version with a suffix such as `-rc.1` is a pre-release and may come
+  from `stage`; stable releases only come from `main`. `ci.yml` can now be called by another workflow with a `ref`.
+- **Create Pull Request:** `create-pr.yml`, started by hand, opens or updates a pull request whose body is the pull
+  request template with the branch's new CHANGELOG entries under "What and why" (`.github/scripts/pr-body.sh`, which
+  also previews a body locally). An optional `PR_TOKEN` secret lets CI run on the pull requests it opens.
 - **Setup script (phase 6):** `scripts/init_project.py --name <project> --owner <@owner> [--package] [--holder]
   [--dry-run] [--force]` renames the package folder and imports, the project and command, `app.name`,
   `logging.service_name`, the README title, the `CODEOWNERS` owner and the `LICENSE` holder, resets the changelog,

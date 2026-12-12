@@ -31,6 +31,46 @@ Application Control can block. ruff runs as its own signed binary.
 | Add a dev tool | `uv add --dev <package>` |
 | Check `uv.lock` matches `pyproject.toml` | `uv lock --check` |
 
+## CI
+
+The workflows in `.github/workflows/`:
+
+| Workflow | Job (check name) | Runs on | Does |
+|---|---|---|---|
+| `ci.yml` | `Lint, types and tests` | every pull request, pushes to `main` and `stage`, and when `create-release.yml` calls it | the lint, format, type and test commands above |
+| `audit.yml` | `pip-audit (report only)` | changes to `pyproject.toml` or `uv.lock`, Mondays | reports known advisories in the runtime packages; never blocks |
+| `codeql.yml` | `Analyze (python)`, `Analyze (actions)` | pull requests and pushes to `main` and `stage`, Mondays | CodeQL security scan of the code and the workflow files; results under **Security › Code scanning** |
+| `dependency-review.yml` | `Dependency Review` | pull requests to `main` and `stage` | fails when a pull request adds a dependency with a known high or critical vulnerability |
+| `actionlint.yml` | `actionlint` | changes to `.github/workflows/` | lints the workflow files, `run:` scripts included |
+| `enforce-branch-rule.yml` | `Source must be stage` | pull requests to `main` | fails unless the pull request comes from this repository's `stage` |
+| `dependabot-auto-merge.yml` | `Auto-merge Dependabot PRs` | Dependabot pull requests to `stage` | approves patch and minor updates and turns on auto-merge; majors wait for a person |
+| `create-pr.yml` | `Create or update pull request` | by hand (**Actions › Create Pull Request**) | opens or updates a pull request with the template and the branch's new CHANGELOG entries |
+| `create-release.yml` | `Validate inputs`, `CI`, `Publish release` | by hand (**Actions › Create Release**) | runs CI on the branch's tip, tags it `v<version>` and creates a GitHub release from the CHANGELOG |
+| `template-sync.yml` | `Sync from the template` | the 1st of each month, in projects only | see [Updating from the template](../template/updating-from-the-template.md) |
+
+CodeQL and Dependency Review are free on public repositories only. In a private repository without GitHub Advanced
+Security they're skipped instead of failing.
+
+Preview the body `create-pr.yml` would write for a branch (Git Bash):
+
+```bash
+bash .github/scripts/pr-body.sh origin/stage origin/<branch> > body.md
+```
+
+## Branches
+
+| Branch | Takes | Protected by its ruleset with |
+|---|---|---|
+| `stage` | pull requests from feature branches, Dependabot and the template sync | a pull request, resolved conversations, `Lint, types and tests` |
+| `main` | pull requests from `stage` only | the same, plus `Source must be stage` |
+
+1. Branch from `stage`, push, and open a pull request into `stage` (or run **Create Pull Request**).
+2. When `stage` is ready to release, open a pull request from `stage` into `main`.
+3. Run **Create Release** on `main`. A pre-release (`1.1.0-rc.1`) can be cut from `stage` first.
+
+Dependabot's security updates always target the default branch (`main`), not `stage`, so `Source must be stage`
+fails on them: retarget the pull request to `stage`, or make `stage` the default branch.
+
 ## Layer rules
 
 `tests/unit/test_layers.py` reads every module's imports with the standard library's `ast` and fails on a broken

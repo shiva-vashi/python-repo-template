@@ -32,7 +32,8 @@ installed on the template and the projects, and pass its token (from `actions/cr
 
 ## How it works
 
-1. The workflow pulls `main` of `shiva-vashi/python-repo-template` into a new branch. With unrelated histories,
+1. The workflow pulls `main` of `shiva-vashi/python-repo-template` into a new branch made from the project's
+   `stage`, which the pull request targets. With unrelated histories,
    every file the template has comes in as the template's version.
 2. **Remap:** the template's package arrives as `src/app_template/`. A hook runs
    `scripts/init_project.py --remap`, which reads the project's names from `.github/template.json`, moves those

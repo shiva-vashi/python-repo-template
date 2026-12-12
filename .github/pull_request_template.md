@@ -1,3 +1,5 @@
+<!-- This PR should target `stage`. Only `stage` merges into `main`. -->
+
 ## What and why
 
 <!-- What does this change, and why is it needed? Link the issue it fixes, e.g. "Fixes #12". -->

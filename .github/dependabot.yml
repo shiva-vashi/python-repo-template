@@ -6,6 +6,8 @@ multi-ecosystem-groups:
   all-dependencies:
     schedule:
       interval: monthly
+    # Update PRs target stage, because main only accepts merges from stage.
+    target-branch: stage
     commit-message:
       prefix: "deps"
 

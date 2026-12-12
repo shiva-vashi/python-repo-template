@@ -89,8 +89,10 @@ All must pass before the first commit; CI runs the same checks
 ## 5. Finish the repository
 
 - Update `README.md`'s description and status.
-- In **Settings**: protect `main` (pull requests, the `Lint, types and tests` check), and turn on Dependabot
-  security updates.
+- Create the `stage` branch from `main` and push it (`git push origin main:stage`). Dependabot, the template sync
+  and every pull request target it ([Branches](../reference/development-commands.md#branches)).
+- In **Settings**: add a ruleset for `stage` and one for `main` (pull requests, the `Lint, types and tests` check,
+  and on `main` also `Source must be stage`), and turn on Dependabot security updates and **Allow auto-merge**.
 - Add the `TEMPLATE_SYNC_TOKEN` secret so template updates arrive
   ([Updating from the template](updating-from-the-template.md#setup)).
 - Remove the `word-count` example once the first real task exists, or keep it as a reference

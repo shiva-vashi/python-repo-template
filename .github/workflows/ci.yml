@@ -2,15 +2,24 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, stage]
   pull_request:
   workflow_dispatch:
+  # create-release.yml calls this workflow so a release is only published from a commit that passes.
+  workflow_call:
+    inputs:
+      ref:
+        description: "Commit, branch or tag to test (defaults to the commit that started the caller)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
+# github.workflow is the caller's name when called, so a release run never cancels the CI run on main.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,6 +30,8 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Set up uv and Python
         uses: astral-sh/setup-uv@v10.4.2
