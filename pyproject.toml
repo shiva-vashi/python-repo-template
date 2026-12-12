@@ -5,7 +5,7 @@
 
 [project]
 name = "app-template"
-version = "0.1.0"
+version = "1.0.0"
 description = "Python application template: layered config, traceable logging, and a queued, locked task runner."
 readme = "README.md"
 license = "MIT"

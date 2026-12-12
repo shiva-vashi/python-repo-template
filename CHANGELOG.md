@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
 ### Changed
 
 - **A committed secret's error now points to `secrets.json`:** `'server.api_token' holds a secret, and this file is
