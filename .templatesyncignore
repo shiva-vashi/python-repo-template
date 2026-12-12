@@ -17,6 +17,7 @@ uv.lock
 # The project's settings
 configs/config.*.json
 configs/scopes
+configs/secrets.template.json
 
 # The project's features and wiring
 src/*/bootstrap.py

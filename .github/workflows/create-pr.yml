@@ -4,11 +4,19 @@ name: Create Pull Request
 # branch adds under "What and why" (built by .github/scripts/pr-body.sh). If an open pull request already exists for
 # the same branches, its title and body are updated instead.
 #
+# It also runs when a pull request in this repository is opened, reopened or gets new commits. A body that is empty
+# or still the unedited template is replaced with the same generated body. In a body that has the generated section
+# (between the <!-- pr-body:changelog:start/end --> markers), only that section is rewritten with the branch's
+# current CHANGELOG entries; the rest stays as written. Any other body is left alone. Pull requests from forks and
+# Dependabot are skipped: their GITHUB_TOKEN can't edit them.
+#
 # Pull requests opened with GITHUB_TOKEN don't start other workflows, so CI wouldn't run on them. Add a PR_TOKEN
 # secret (fine-grained token: Contents read, Pull requests write) to avoid that, and allow it under
 # Settings › Actions › General › "Allow GitHub Actions to create and approve pull requests".
 
 on:
+  pull_request:
+    types: [opened, reopened, synchronize]
   workflow_dispatch:
     inputs:
       source_branch:
@@ -42,12 +50,13 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: create-pr-${{ inputs.source_branch }}-${{ inputs.target_branch }}
+  group: create-pr-${{ inputs.source_branch || github.head_ref }}-${{ inputs.target_branch || github.base_ref }}
   cancel-in-progress: false
 
 jobs:
   create-pr:
     name: Create or update pull request
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -135,4 +144,77 @@ jobs:
             echo "## $action pull request"
             echo "- $url"
             echo "- \`$SOURCE\` → \`$TARGET\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  update-body:
+    name: Update pull request body
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The body is read now, not taken from the event, so edits made since the push are kept.
+      - name: Check the current body
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # Compare without carriage returns, trailing spaces and blank lines: GitHub's copy of the template differs
+          # from the file only in those.
+          normalize() { tr -d '\r' | sed 's/[[:space:]]*$//' | grep -v '^$' || true; }
+          gh pr view "$NUMBER" --json body --jq .body > current-body.md
+          if [ -z "$(normalize < current-body.md)" ] \
+            || [ "$(normalize < current-body.md)" = "$(normalize < .github/pull_request_template.md)" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+          elif tr -d '\r' < current-body.md | grep -qxF '<!-- pr-body:changelog:start -->' \
+            && tr -d '\r' < current-body.md | grep -qxF '<!-- pr-body:changelog:end -->'; then
+            echo "mode=update" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+            echo "::notice::Pull request #$NUMBER has a written body without the generated CHANGELOG section; left as it is."
+          fi
+
+      - name: Build pull request body
+        id: build
+        if: steps.current.outputs.mode != 'skip'
+        env:
+          MODE: ${{ steps.current.outputs.mode }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          if [ "$MODE" = "full" ]; then
+            bash .github/scripts/pr-body.sh "origin/$BASE_REF" "$HEAD_SHA" > pr-body.md
+          else
+            bash .github/scripts/pr-body.sh --update current-body.md "origin/$BASE_REF" "$HEAD_SHA" > pr-body.md
+          fi
+          cat pr-body.md
+          if [ "$(tr -d '\r' < current-body.md)" = "$(cat pr-body.md)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The body is already up to date."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write the body
+        if: steps.build.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          URL: ${{ github.event.pull_request.html_url }}
+          MODE: ${{ steps.current.outputs.mode }}
+        run: |
+          gh pr edit "$NUMBER" --body-file pr-body.md
+          if [ "$MODE" = "full" ]; then action="Filled"; else action="Updated the CHANGELOG section of"; fi
+          {
+            echo "## $action the pull request body"
+            echo "- $URL"
           } >> "$GITHUB_STEP_SUMMARY"

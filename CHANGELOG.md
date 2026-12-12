@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **A committed secret's error now points to `secrets.json`:** `'server.api_token' holds a secret, and this file is
+  committed. Leave it empty here and put it in secrets.json or set APP__SERVER__API_TOKEN.`
+
 - **`ci.yml` is now `build-and-test.yml`** (workflow "Build and Test"); the `Lint, types and tests` check keeps its
   name, so rulesets are unchanged. It also writes a coverage table to the run summary, and a new
   `Publish test report` job (the only one with write access) posts the `Unit test results` check
@@ -19,6 +22,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **README: "New project, end to end":** a Mermaid flowchart and a 14-step table (where, command, result) from
+  creating the repository through the GitHub settings to the first pull request and release.
+- **Pull request bodies are filled and kept current:** `create-pr.yml` also runs when a pull request is opened,
+  reopened or gets new commits. Its new `Update pull request body` job writes the same body as **Create Pull
+  Request** (the template with the branch's new CHANGELOG entries) when the body is empty or still the unedited
+  template. On later pushes it rewrites only the CHANGELOG section, between the new
+  `<!-- pr-body:changelog:start/end -->` markers, so the rest of the body stays as written. A body without the
+  markers, and pull requests from forks and Dependabot, are left alone. `pr-body.sh` puts the markers in every body
+  and has a new `--update <body-file>` mode. See [Development commands](docs/reference/development-commands.md#ci).
+- **`configs/secrets.json`:** a gitignored file for this machine's secrets, read in every environment (unlike
+  `config.local.json`, which is read only in `dev`). It may only set secret keys, sits after `config.local.json` and
+  before the `APP__` variables, and `APP_SECRETS_FILE` can point to a copy outside the project. The committed
+  `configs/secrets.template.json` lists every secret key with an empty value, to copy from; a test keeps it in step
+  with `config.json`. The template is in `.templatesyncignore`, so each project keeps its own secret keys; **in a
+  project, copy `configs/secrets.template.json` by hand** after the sync that brings this change. See
+  [Configuration](docs/reference/configuration.md#secrets).
 - **`stage` → `main` branch flow:** changes go into `stage` by pull request, and only `stage` merges into `main`.
   `enforce-branch-rule.yml` fails any other pull request into `main` (check `Source must be stage`). CI, the audit,
   CodeQL, Dependency Review and actionlint run on both branches; Dependabot's update pull requests and the template

@@ -1,15 +1,29 @@
 #!/usr/bin/env bash
 # Builds a pull request body from .github/pull_request_template.md. Under "What and why" it puts the
-# CHANGELOG.md lines that <head-ref> adds over <base-ref>, under their "### Added"-style headings.
-# Used by create-pr.yml; run it locally to preview a body.
+# CHANGELOG.md lines that <head-ref> adds over <base-ref>, under their "### Added"-style headings, between two
+# hidden markers. With --update it rewrites only the lines between those markers in an existing body, so the rest
+# (testing notes, ticked checklist boxes) stays as written. Used by create-pr.yml; run it locally to preview a body.
 #
 # Usage: .github/scripts/pr-body.sh <base-ref> <head-ref> [issue-number] > body.md
+#        .github/scripts/pr-body.sh --update <body-file> <base-ref> <head-ref> > body.md
 set -euo pipefail
 
-if [ $# -lt 2 ]; then
+start_marker="<!-- pr-body:changelog:start -->"
+end_marker="<!-- pr-body:changelog:end -->"
+
+usage() {
   echo "Usage: $0 <base-ref> <head-ref> [issue-number]" >&2
+  echo "       $0 --update <body-file> <base-ref> <head-ref>" >&2
   exit 2
+}
+
+update_file=""
+if [ "${1:-}" = "--update" ]; then
+  [ $# -eq 4 ] || usage
+  update_file="$2"
+  shift 2
 fi
+[ $# -ge 2 ] || usage
 base="$1"
 head="$2"
 issue="${3:-}"
@@ -43,17 +57,30 @@ awk -v base_file="$base_log" '
     print; out = 1
   }
 ' "$base_log" "$head_log" > "$changes"
+[ -s "$changes" ] || echo "_No new entries in CHANGELOG.md._" > "$changes"
 
-# Fill the template: drop its one-line <!-- hints -->, put the issue link and the changes under
-# "## What and why", then squeeze the blank lines the removed hints leave behind.
-awk -v changes="$changes" -v issue="$issue" '
+if [ -n "$update_file" ]; then
+  # Keep every line of the body except those between the markers, which become the current changes.
+  tr -d '\r' < "$update_file" | awk -v changes="$changes" -v start="$start_marker" -v end="$end_marker" '
+    $0 == start { print; while ((getline line < changes) > 0) print line; skipping = 1; found = 1; next }
+    $0 == end   { skipping = 0; closed = 1 }
+    !skipping   { print }
+    END { if (!found || !closed) { print "The body has no " start " ... " end " section." > "/dev/stderr"; exit 3 } }
+  '
+  exit 0
+fi
+
+# Fill the template: drop its one-line <!-- hints -->, put the issue link and the changes (between the markers)
+# under "## What and why", then squeeze the blank lines the removed hints leave behind.
+awk -v changes="$changes" -v issue="$issue" -v start="$start_marker" -v end="$end_marker" '
   { sub(/\r$/, "") }
   /^[[:space:]]*<!--.*-->[[:space:]]*$/ { next }
   { print }
   $0 == "## What and why" {
     print ""
     if (issue != "") { print "Fixes #" issue; print "" }
-    while ((getline line < changes) > 0) { print line; any = 1 }
-    if (!any) print "_No new entries in CHANGELOG.md._"
+    print start
+    while ((getline line < changes) > 0) print line
+    print end
   }
 ' "$template" | cat -s | sed '/./,$!d'

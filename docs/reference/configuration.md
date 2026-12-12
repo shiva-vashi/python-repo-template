@@ -19,9 +19,10 @@ Later layers win.
 | 1 | `configs/config.json` | yes | always: it holds **every** key |
 | 2 | `configs/config.<env>.json` | yes | it exists for the environment (`dev`, `stage`, `prod`) |
 | 3 | `configs/config.local.json` | no (gitignored) | the environment is `dev` and it exists |
-| 4 | `configs/scopes/<scope>.json` | yes | a scope is given (the file must exist) |
-| 5 | `APP__<SECTION>__<KEY>` environment variables | — | set, e.g. `APP__LOGGING__LEVEL=DEBUG` |
-| 6 | Overrides from the caller | — | e.g. CLI flags, passed as `{"logging.level": "DEBUG"}` |
+| 4 | `configs/secrets.json` (or `APP_SECRETS_FILE`) | no (gitignored) | every environment, when it exists; secret keys only |
+| 5 | `configs/scopes/<scope>.json` | yes | a scope is given (the file must exist) |
+| 6 | `APP__<SECTION>__<KEY>` environment variables | — | set, e.g. `APP__LOGGING__LEVEL=DEBUG` |
+| 7 | Overrides from the caller | — | e.g. CLI flags, passed as `{"logging.level": "DEBUG"}` |
 
 - A layer can only change keys that `config.json` has. A key `config.json` lacks fails with
   `unknown key 'logging.levle' (every key must exist in config.json)`.
@@ -35,14 +36,34 @@ Later layers win.
 |---|---|---|
 | `APP_ENV` | `dev` | `dev`, `stage` or `prod` |
 | `APP_CONFIG_DIR` | `<current folder>/configs` | where the config files are |
+| `APP_SECRETS_FILE` | `<config folder>/secrets.json` | the secrets file; when set, it must exist |
 
 The project folder is the config folder's parent: `paths.root` is relative to it.
 
 ## Secrets
 
-Committed files (layers 1, 2 and 4) may not hold a secret: a key whose name contains `password`, `secret`, `token`,
-`api_key`, `apikey`, `private_key` or `webhook_url` must be empty there. Set it with an environment variable
-(`APP__ALERTS__WEBHOOK_URL`) or, on a dev machine, in `config.local.json`. `config show` masks secret values.
+A secret is a key whose name contains `password`, `secret`, `token`, `api_key`, `apikey`, `private_key` or
+`webhook_url`. Committed files (layers 1, 2 and 5) may not hold one: it must be empty there.
+
+Put this machine's secrets in `configs/secrets.json`. Start from the committed template, which lists every secret
+key with an empty value:
+
+```powershell
+Copy-Item configs\secrets.template.json configs\secrets.json
+```
+
+- `secrets.json` is gitignored (so is a `secrets.json` in any folder) and is read in **every** environment.
+- It may only set secret keys. Any other key fails with `'logging.level' isn't a secret, and secrets.json holds only
+  secrets`: put it in an environment file, or in `config.local.json` on a dev machine.
+- To keep it outside the project, for example on a server, set `APP_SECRETS_FILE` to its path. The file must then
+  exist, and `configs/secrets.json` is not read.
+- An environment variable (`APP__SERVER__API_TOKEN`) still wins over the file. `config.local.json` can also hold a
+  secret on a dev machine, but `secrets.json` wins over it.
+- `config show` masks secret values and names the file that set them.
+
+**Adding a secret:** add the key with `""` to `configs/config.json` (and to its model, see below), and add it with
+`""` to `configs/secrets.template.json`. A test fails when the template and `config.json`'s secret keys differ, or
+when the template holds a value.
 
 ## Settings
 
@@ -101,7 +122,7 @@ Where the API and the web UI listen: see [Running the app](../operations/running
 | `api_port` | `8000` | the API's port |
 | `web_port` | `8001` | the web UI's port |
 | `allowed_hosts` | `["127.0.0.1", "localhost"]` | `Host` headers served; also the origins the web UI accepts forms from |
-| `api_token` | `""` | bearer token the API requires when set; a secret, so set it with `APP__SERVER__API_TOKEN` |
+| `api_token` | `""` | bearer token the API requires when set; a secret, so set it in `secrets.json` or with `APP__SERVER__API_TOKEN` |
 
 ## Adding a setting
 

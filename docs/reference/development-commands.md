@@ -44,17 +44,24 @@ The workflows in `.github/workflows/`:
 | `actionlint.yml` | `actionlint` | changes to `.github/workflows/` | lints the workflow files, `run:` scripts included |
 | `enforce-branch-rule.yml` | `Source must be stage` | pull requests to `main` | fails unless the pull request comes from this repository's `stage` |
 | `dependabot-auto-merge.yml` | `Auto-merge Dependabot PRs` | Dependabot pull requests to `stage` | approves patch and minor updates and turns on auto-merge; majors wait for a person |
-| `create-pr.yml` | `Create or update pull request` | by hand (**Actions › Create Pull Request**) | opens or updates a pull request with the template and the branch's new CHANGELOG entries |
+| `create-pr.yml` | `Create or update pull request`, `Update pull request body` | by hand (**Actions › Create Pull Request**), and when a pull request is opened, reopened or gets new commits | by hand: opens or updates a pull request with the template and the branch's new CHANGELOG entries. On a pull request: fills an empty or unedited-template body, then refreshes only its CHANGELOG section on every push (see below) |
 | `create-release.yml` | `Validate inputs`, `Build and test`, `Publish release` | by hand (**Actions › Create Release**) | runs CI on the branch's tip, tags it `v<version>` and creates a GitHub release from the CHANGELOG |
 | `template-sync.yml` | `Sync from the template` | the 1st of each month, in projects only | see [Updating from the template](../template/updating-from-the-template.md) |
 
 CodeQL and Dependency Review are free on public repositories only. In a private repository without GitHub Advanced
 Security they're skipped instead of failing.
 
-Preview the body `create-pr.yml` would write for a branch (Git Bash):
+The generated CHANGELOG entries sit between two hidden lines, `<!-- pr-body:changelog:start -->` and
+`<!-- pr-body:changelog:end -->`. On every push, **Update pull request body** rewrites only the lines between them,
+so your testing notes and ticked checklist boxes stay. To stop the updates on a pull request, delete those two lines.
+A body without them (one you wrote from scratch), and pull requests from forks and Dependabot, are left alone.
+Don't edit the body while a push's update is running: the update would overwrite that edit.
+
+Preview the body `create-pr.yml` would write for a branch, or the update it would make to a body (Git Bash):
 
 ```bash
 bash .github/scripts/pr-body.sh origin/stage origin/<branch> > body.md
+bash .github/scripts/pr-body.sh --update body.md origin/stage origin/<branch> > updated.md
 ```
 
 ## Branches
@@ -64,7 +71,9 @@ bash .github/scripts/pr-body.sh origin/stage origin/<branch> > body.md
 | `stage` | pull requests from feature branches, Dependabot and the template sync | a pull request, resolved conversations, `Lint, types and tests` |
 | `main` | pull requests from `stage` only | the same, plus `Source must be stage` |
 
-1. Branch from `stage`, push, and open a pull request into `stage` (or run **Create Pull Request**).
+1. Branch from `stage`, push, and open a pull request into `stage` (or run **Create Pull Request**). Leave the
+   body as the template: **Update pull request body** fills it with the branch's CHANGELOG entries and keeps them
+   current on every push.
 2. When `stage` is ready to release, open a pull request from `stage` into `main`.
 3. Run **Create Release** on `main`. A pre-release (`1.1.0-rc.1`) can be cut from `stage` first.
 

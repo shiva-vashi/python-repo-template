@@ -1,5 +1,6 @@
 """Tests for the layered config loader."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,9 @@ from app_template.core.exceptions import ConfigError
 from helpers.config import base_config, write_config_dir
 
 NO_ENV: dict[str, str] = {}
+TOKEN = "test-token"  # noqa: S105 - a test value
+SECRETS_SOURCE = "configs/secrets.json"
+VARIABLE_SOURCE = "env APP__SERVER__API_TOKEN"
 
 
 def test_load_config_base_only_returns_base_values(tmp_path: Path) -> None:
@@ -309,3 +313,89 @@ def test_is_secret_key_names_with_secret_words_return_true() -> None:
     assert is_secret("alerts.webhook_url")
     assert is_secret("db.Password")
     assert not is_secret("logging.level")
+
+
+def test_load_config_secrets_file_sets_secret_in_every_environment(tmp_path: Path) -> None:
+    # Arrange
+    folder = write_config_dir(tmp_path, {"secrets.json": {"server": {"api_token": TOKEN}}})
+
+    # Act
+    loaded = load_config(config_dir=folder, environment="prod", environ=NO_ENV)
+
+    # Assert
+    assert loaded.settings.server.api_token == TOKEN
+    assert loaded.sources["server.api_token"] == SECRETS_SOURCE
+
+
+def test_load_config_secrets_file_overrides_local_file_and_variable_overrides_it(tmp_path: Path) -> None:
+    # Arrange
+    folder = write_config_dir(
+        tmp_path,
+        {
+            "config.local.json": {"server": {"api_token": "local-token"}},
+            "secrets.json": {"server": {"api_token": TOKEN}},
+        },
+    )
+
+    # Act
+    from_file = load_config(config_dir=folder, environ=NO_ENV)
+    from_variable = load_config(config_dir=folder, environ={"APP__SERVER__API_TOKEN": "variable-token"})
+
+    # Assert
+    assert from_file.settings.server.api_token == TOKEN
+    assert from_variable.sources["server.api_token"] == VARIABLE_SOURCE
+
+
+def test_load_config_secrets_file_with_non_secret_key_raises_config_error(tmp_path: Path) -> None:
+    # Arrange
+    folder = write_config_dir(tmp_path, {"secrets.json": {"logging": {"level": "DEBUG"}}})
+
+    # Act / Assert
+    with pytest.raises(ConfigError, match=r"secrets.json: 'logging.level' isn't a secret"):
+        load_config(config_dir=folder, environ=NO_ENV)
+
+
+def test_load_config_secrets_file_with_unknown_key_raises_config_error(tmp_path: Path) -> None:
+    # Arrange
+    folder = write_config_dir(tmp_path, {"secrets.json": {"server": {"api_tokens": TOKEN}}})
+
+    # Act / Assert
+    with pytest.raises(ConfigError, match=r"unknown key 'server.api_tokens'"):
+        load_config(config_dir=folder, environ=NO_ENV)
+
+
+def test_load_config_secrets_file_variable_reads_file_outside_config_folder(tmp_path: Path) -> None:
+    # Arrange
+    folder = write_config_dir(tmp_path, {"secrets.json": {"server": {"api_token": "ignored-token"}}})
+    outside = tmp_path / "vault" / "app-secrets.json"
+    outside.parent.mkdir()
+    outside.write_text(json.dumps({"server": {"api_token": TOKEN}}), encoding="utf-8")
+
+    # Act
+    loaded = load_config(config_dir=folder, environ={"APP_SECRETS_FILE": str(outside)})
+
+    # Assert
+    assert loaded.settings.server.api_token == TOKEN
+    assert loaded.sources["server.api_token"] == str(outside.resolve())
+
+
+def test_load_config_secrets_file_variable_missing_file_raises_config_error(tmp_path: Path) -> None:
+    # Arrange
+    folder = write_config_dir(tmp_path)
+
+    # Act / Assert
+    with pytest.raises(ConfigError, match=r"missing\.json is missing"):
+        load_config(config_dir=folder, environ={"APP_SECRETS_FILE": str(tmp_path / "missing.json")})
+
+
+def test_describe_masks_secret_from_secrets_file(tmp_path: Path) -> None:
+    # Arrange
+    folder = write_config_dir(tmp_path, {"secrets.json": {"server": {"api_token": TOKEN}}})
+    loaded = load_config(config_dir=folder, environ=NO_ENV)
+
+    # Act
+    lines = loaded.describe()
+
+    # Assert
+    assert "server.api_token = ***  (configs/secrets.json)" in lines
+    assert not any(TOKEN in line for line in lines)

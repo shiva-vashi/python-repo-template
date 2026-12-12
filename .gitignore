@@ -23,6 +23,8 @@ var/
 
 # Machine-specific config and secrets: never committed
 configs/config.local.json
+configs/secrets.json
+**/secrets.json
 **/secrets.local.json
 .env
 .env.*

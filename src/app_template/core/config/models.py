@@ -65,7 +65,7 @@ class ServerSettings(Section):
     api_port: int = Field(ge=1, le=65535)
     web_port: int = Field(ge=1, le=65535)
     allowed_hosts: tuple[str, ...] = Field(min_length=1)  # Host headers accepted; also the web UI's allowed origins
-    api_token: str  # bearer token the API requires when set; set it with APP__SERVER__API_TOKEN, never in a file
+    api_token: str  # bearer token the API requires when set; a secret: secrets.json or APP__SERVER__API_TOKEN
 
 
 class Settings(Section):
