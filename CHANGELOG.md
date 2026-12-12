@@ -22,6 +22,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Pull request bodies are filled and kept current:** `create-pr.yml` also runs when a pull request is opened,
+  reopened or gets new commits. Its new `Update pull request body` job writes the same body as **Create Pull
+  Request** (the template with the branch's new CHANGELOG entries) when the body is empty or still the unedited
+  template. On later pushes it rewrites only the CHANGELOG section, between the new
+  `<!-- pr-body:changelog:start/end -->` markers, so the rest of the body stays as written. A body without the
+  markers, and pull requests from forks and Dependabot, are left alone. `pr-body.sh` puts the markers in every body
+  and has a new `--update <body-file>` mode. See [Development commands](docs/reference/development-commands.md#ci).
 - **`configs/secrets.json`:** a gitignored file for this machine's secrets, read in every environment (unlike
   `config.local.json`, which is read only in `dev`). It may only set secret keys, sits after `config.local.json` and
   before the `APP__` variables, and `APP_SECRETS_FILE` can point to a copy outside the project. The committed
