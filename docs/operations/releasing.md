@@ -9,7 +9,8 @@ last_updated: 2026-12-12
 
 A release is a `v<version>` tag on `main` (or, for a pre-release, on `stage`) and a GitHub release whose notes come
 from `CHANGELOG.md`. **Create Release** (`.github/workflows/create-release.yml`) makes both, but only after the
-version is bumped in a pull request: it checks the version, it does not change it.
+version is bumped in a pull request: it checks the version, it does not change it. Pull requests into `main` must
+increase `[project].version` from the base branch; **Version Bump** fails if it is unchanged, lower, or invalid.
 
 ## 1. Pick the version
 
@@ -46,8 +47,9 @@ On a branch from `stage`:
 
 ## 3. Merge into `main`
 
-After the bump is in `stage`, open a pull request from `stage` into `main` and merge it once its checks pass
-([Branches](../reference/development-commands.md#branches)). A pre-release can skip this and be cut from `stage`.
+After the bump is in `stage`, open a pull request from `stage` into `main` and merge it once its checks pass,
+including **Version Bump** ([Branches](../reference/development-commands.md#branches)). A pre-release can skip this
+and be cut from `stage`.
 
 ## 4. Run Create Release
 

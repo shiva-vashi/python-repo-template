@@ -17,7 +17,7 @@ name: Pull Request Body
 on:
   workflow_run:
     # The `name:` of each workflow pr_checks.py reports on. Add a workflow here when you add it to CHECKS there.
-    workflows: [Build and Test, Workflow Lint, Dependency audit, CodeQL, Dependency Review, Enforce Branch Rule]
+    workflows: [Build and Test, Workflow Lint, Dependency audit, CodeQL, Dependency Review, Enforce Branch Rule, Version Bump]
     types: [requested, completed]
 
 permissions:

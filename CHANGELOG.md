@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Version bump check:** pull requests into `main` now fail unless `[project].version` in `pyproject.toml` is a
+  higher `MAJOR.MINOR.PATCH` version than on the base branch. The result appears in the pull request's checks
+  section; see [Releasing](docs/operations/releasing.md).
 - **Release guide:** [Releasing](docs/operations/releasing.md) covers picking the version, bumping
   `pyproject.toml`, `uv.lock` and `CHANGELOG.md` in a pull request, merging `stage` into `main` and running
   **Create Release**, with a fix for each of its errors. Every *Validate inputs* error in `create-release.yml` now
