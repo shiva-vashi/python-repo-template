@@ -22,6 +22,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **README: "New project, end to end":** a Mermaid flowchart and a 14-step table (where, command, result) from
+  creating the repository through the GitHub settings to the first pull request and release.
 - **Pull request bodies are filled and kept current:** `create-pr.yml` also runs when a pull request is opened,
   reopened or gets new commits. Its new `Update pull request body` job writes the same body as **Create Pull
   Request** (the template with the branch's new CHANGELOG entries) when the body is empty or still the unedited
