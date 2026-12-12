@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+
+      # --locked fails the job when uv.lock is out of date with pyproject.toml.
+      - name: Install
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: uv run --no-sync ruff check . --output-format=github
+
+      - name: Format (ruff)
+        run: uv run --no-sync ruff format --check .
+
+      - name: Types (mypy, strict)
+        run: uv run --no-sync mypy
+
+      # Includes tests/unit/test_layers.py, which checks the layer rules.
+      - name: Tests with coverage
+        run: >
+          uv run --no-sync pytest
+          --cov --cov-report=term-missing --cov-report=xml
+          --junitxml=test-results/junit.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            test-results/
+            coverage.xml
+          if-no-files-found: warn
+          retention-days: 14

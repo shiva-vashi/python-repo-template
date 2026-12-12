@@ -1,0 +1,41 @@
+name: Dependency audit
+
+on:
+  push:
+    branches: [main]
+    paths: [pyproject.toml, uv.lock]
+  pull_request:
+    paths: [pyproject.toml, uv.lock]
+  schedule:
+    - cron: "0 6 * * 1"   # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: pip-audit (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Report only: a known advisory never blocks a merge. Fix it, or list it in .pip-audit-ignore.txt with a reason.
+    continue-on-error: true
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+
+      # Audits the runtime packages pinned in uv.lock, without installing them.
+      - name: Audit uv.lock
+        run: |
+          uv export --locked --no-dev --no-emit-project --no-hashes --no-annotate --no-header -o requirements-audit.txt
+          ignored=""
+          if [ -f .pip-audit-ignore.txt ]; then
+            ignored=$(grep -v '^#' .pip-audit-ignore.txt | grep . | sed 's/^/--ignore-vuln /' | tr '\n' ' ')
+          fi
+          uvx pip-audit -r requirements-audit.txt --no-deps --disable-pip --progress-spinner off $ignored

@@ -1,0 +1,98 @@
+---
+title: Configuration
+last_updated: 2026-12-12
+---
+
+# Configuration
+
+[Docs](../INDEX.md) › Reference › Configuration
+
+The app reads JSON files from `configs/` and validates them into typed settings (`src/app_template/core/config/`).
+A bad value, a missing key or a misspelt key stops the app at startup with the file and key that caused it.
+
+## Layers
+
+Later layers win.
+
+| # | Layer | Committed | Read when |
+|---|---|---|---|
+| 1 | `configs/config.json` | yes | always: it holds **every** key |
+| 2 | `configs/config.<env>.json` | yes | it exists for the environment (`dev`, `stage`, `prod`) |
+| 3 | `configs/config.local.json` | no (gitignored) | the environment is `dev` and it exists |
+| 4 | `configs/scopes/<scope>.json` | yes | a scope is given (the file must exist) |
+| 5 | `APP__<SECTION>__<KEY>` environment variables | — | set, e.g. `APP__LOGGING__LEVEL=DEBUG` |
+| 6 | Overrides from the caller | — | e.g. CLI flags, passed as `{"logging.level": "DEBUG"}` |
+
+- A layer can only change keys that `config.json` has. A key `config.json` lacks fails with
+  `unknown key 'logging.levle' (every key must exist in config.json)`.
+- Environment variable values are parsed as JSON when they can be: `21` is a number, `["a","b"]` a list, `DEBUG`
+  text.
+- Copy `configs/config.local.example.json` to `configs/config.local.json` for this machine's changes.
+
+## Choosing the environment and the folder
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_ENV` | `dev` | `dev`, `stage` or `prod` |
+| `APP_CONFIG_DIR` | `<current folder>/configs` | where the config files are |
+
+The project folder is the config folder's parent: `paths.root` is relative to it.
+
+## Secrets
+
+Committed files (layers 1, 2 and 4) may not hold a secret: a key whose name contains `password`, `secret`, `token`,
+`api_key`, `apikey`, `private_key` or `webhook_url` must be empty there. Set it with an environment variable
+(`APP__ALERTS__WEBHOOK_URL`) or, on a dev machine, in `config.local.json`. `config show` masks secret values.
+
+## Settings
+
+### `app`
+
+| Key | Meaning |
+|---|---|
+| `name` | The app's name |
+
+### `paths`
+
+`root` is relative to the project folder; the other folders are relative to `root`. Any of them can be absolute.
+At startup every folder is created when missing and checked for writing; a failure names the setting and folder.
+
+| Key | Default (`config.json`) | Holds |
+|---|---|---|
+| `root` | `.` | the base for the folders below |
+| `metadata_dir` | `var/metadata` | the SQLite database and lock files |
+| `input_dir` | `var/input` | files the app reads |
+| `output_dir` | `var/output` | files the app produces |
+| `logs_dir` | `var/logs` | log files: see [Logging](../operations/logging.md) |
+
+### `logging`
+
+| Key | Default (`config.json`) | Meaning |
+|---|---|---|
+| `level` | `INFO` (`DEBUG` in dev) | lowest level written: `DEBUG`, `INFO`, `WARNING`, `ERROR` |
+| `console_format` | `text` (`json` in stage and prod) | the console's format: `text` or `json` (ECS) |
+| `retention_days` | `14` (`30` in prod) | daily log files kept |
+| `service_name` | `app_template` | ECS `service.name`: tells apps apart in a shared log index |
+| `quiet_loggers` | `["httpx", "httpcore", "uvicorn.access"]` | library loggers kept at `WARNING` and above |
+
+### `tasks`
+
+How the worker runs queued tasks: see [Tasks](../operations/tasks.md).
+
+| Key | Default (`config.json`) | Meaning |
+|---|---|---|
+| `lock_enabled` | `true` | use lock slots; `false` starts every ready run at once |
+| `max_concurrent` | `1` | lock slots: runs that execute at once (an exclusive run takes all) |
+| `rate_limit_per_minute` | `0` | most runs started in any 60 seconds; `0` = no limit |
+| `max_attempts` | `3` | attempts for a retryable failure (a task can override it) |
+| `retry_backoff_seconds` | `30` | wait before the first retry; doubles each attempt |
+| `timeout_seconds` | `0` | a run longer than this is terminated (a task can override it); `0` = none |
+| `poll_seconds` | `2` | how often the worker checks the queue and its runs |
+| `cancel_grace_seconds` | `30` | how long a cancelled running run has to stop before it is terminated |
+| `history_keep_days` | `30` | finished runs kept in the database |
+
+## Adding a setting
+
+1. Add the field to its section in `src/app_template/core/config/models.py` (no default).
+2. Add the key and its value to `configs/config.json`, and to an environment file if it differs there.
+3. Add it to the table above and bump this page's `last_updated`.
