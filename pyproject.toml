@@ -74,6 +74,8 @@ select = [
 "tests/**" = ["S101", "PLR2004", "ARG001", "ARG002"]
 # The console interface writes to the terminal.
 "src/app_template/interfaces/console/**" = ["T20"]
+# Scripts report to the terminal.
+"scripts/**" = ["T20"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -83,9 +85,9 @@ ban-relative-imports = "all"
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 # Module names come from these roots, so tests/unit and tests/integration can hold files with the same name.
-mypy_path = "src,tests"
+mypy_path = "src,tests,scripts"
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
@@ -94,8 +96,8 @@ warn_unreachable = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# tests/ is on the import path, so tests import their helpers as `helpers.<module>`.
-pythonpath = ["tests"]
+# tests/ and scripts/ are on the import path: tests import `helpers.<module>` and the scripts by name.
+pythonpath = ["tests", "scripts"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
 markers = [
     "integration: touches the file system, SQLite, processes or HTTP (slower)",

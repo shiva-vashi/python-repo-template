@@ -7,8 +7,7 @@ last_updated: 2026-12-12
 
 [Docs](../INDEX.md) › Template › Creating a project
 
-How to start a new app from this template. A setup script, `scripts/init_project.py`, arrives in phase 6 and will
-automate the renaming in step 2; until then, do it by hand.
+How to start a new app from this template. `scripts/init_project.py` does the renaming.
 
 ## 1. Create the repository
 
@@ -24,29 +23,53 @@ The new repository starts with one commit and no link to the template's history 
 
 ## 2. Rename the app
 
-Pick the names first, e.g. package `order_sync`, project `order-sync`.
-
-| What | Template value | Where |
-|---|---|---|
-| Package folder | `src/app_template/` | rename the folder |
-| Package imports | `app_template` | every `.py` under `src/` and `tests/`, `pyproject.toml` (`[project.scripts]`, ruff `per-file-ignores`, coverage `source`), `tests/helpers/layers.py` (`PACKAGE`) |
-| Project and command | `app-template` | `pyproject.toml` (`name`, the script name), `interfaces/console/cli.py` (`PROG_NAME`), `interfaces/server_cli.py`, docs |
-| App and service name | `app_template` | `configs/config.json` (`app.name`, `logging.service_name`), `config.local.example.json` |
-| Title | `# app_template` | `README.md` |
-| Environment variables (optional) | `APP_ENV`, `APP_CONFIG_DIR`, `APP__…` | the constants at the top of `core/config/loader.py`, then the docs and tests that name them |
-
-Keep the `APP_` prefix unless two apps share one machine's environment. A search for `app_template`,
-`app-template` and `app template` (case ignored) should then find nothing but `CHANGELOG.md` history.
-
-## 3. Install and configure
+Pick the names, e.g. project `order-sync` (the command too) and package `order_sync` (the default: the name with
+`_` for `-`). Preview, then run:
 
 ```powershell
-uv sync
+uv run --no-project python scripts/init_project.py --name order-sync --owner @shiva-vashi/orders --dry-run
+uv run --no-project python scripts/init_project.py --name order-sync --owner @shiva-vashi/orders
+```
+
+| Option | Does |
+|---|---|
+| `--name` | project and command name: lowercase, digits, single dashes |
+| `--package` | import package (default from `--name`); not a keyword or a standard library module |
+| `--owner` | the `CODEOWNERS` owner: a user or `@org/team` |
+| `--holder` | the `LICENSE` copyright holder (default: keep `Shiva-Vashi`) |
+| `--dry-run` | list the changes, write nothing |
+| `--force` | run on a dirty git tree, or outside git |
+| `--no-uv` | skip `uv lock`, `uv sync` and `ruff format .` at the end |
+
+It refuses to run twice (it writes `.github/template.json`) and refuses uncommitted changes unless `--force`.
+
+| What | Template value | Becomes |
+|---|---|---|
+| Package folder and imports | `src/app_template/`, `app_template` | `src/<package>/`, `<package>`, in every text file |
+| Project and command | `app-template` | `<name>`: `pyproject.toml`, `PROG_NAME`, docs, `scripts/*.ps1` |
+| App and service name | `app_template` | `<package>`: `app.name`, `logging.service_name` |
+| README title, owner, licence | `# app_template`, `@OWNER`, `Copyright (c) <year> Shiva-Vashi` | `# <name>`, `--owner`, this year and `--holder` |
+| `CHANGELOG.md` | the template's history | an empty `[Unreleased]` section |
+| Template names kept | `.github/template.json` | `{"template", "name", "package"}`: read by the [template sync](updating-from-the-template.md) |
+
+The script leaves alone the files that describe the template (this page, *Updating from the template*, the sync
+workflow, the script and its tests). It then runs `uv lock`, `uv sync` and `ruff format .` (the new names change
+line lengths).
+
+**Environment variables keep the `APP_` prefix** (`APP_ENV`, `APP_CONFIG_DIR`, `APP__SECTION__KEY`): every
+project reads the same names, so the docs, scripts and the template's code stay the same in every project. Each
+app's environment is set per process (the start scripts and the scheduler set them), so two apps on one machine
+don't clash. To change it anyway, edit the constants at the top of `core/config/loader.py`, then the docs and tests
+that name them.
+
+## 3. Configure
+
+```powershell
 Copy-Item configs\config.local.example.json configs\config.local.json
 ```
 
 Edit `config.local.json` for this machine (it's gitignored and read only in `dev`): see
-[Configuration](../reference/configuration.md). `uv sync` rewrites `uv.lock` for the new project name; commit it.
+[Configuration](../reference/configuration.md).
 
 ## 4. Run the checks
 
@@ -56,17 +79,19 @@ uv run ruff check .
 uv run ruff format --check .
 uv run python -m mypy
 uv run python -m pytest --cov
-uv run python -m app_template run word-count --now
+uv run python -m order_sync run word-count --now
 ```
 
-(Use the new package name in the last line.) All must pass before the first push; CI runs the same checks
-([Development commands](../reference/development-commands.md)).
+All must pass before the first commit; CI runs the same checks
+([Development commands](../reference/development-commands.md)). Then commit everything, `uv.lock` and
+`.github/template.json` included.
 
 ## 5. Finish the repository
 
-- Replace `@OWNER` in `.github/CODEOWNERS` with the owning user or team (`@shiva-vashi/<team>`).
-- Reset `CHANGELOG.md` to an empty `[Unreleased]` section and update `README.md`'s description and status.
+- Update `README.md`'s description and status.
 - In **Settings**: protect `main` (pull requests, the `Lint, types and tests` check), and turn on Dependabot
   security updates.
+- Add the `TEMPLATE_SYNC_TOKEN` secret so template updates arrive
+  ([Updating from the template](updating-from-the-template.md#setup)).
 - Remove the `word-count` example once the first real task exists, or keep it as a reference
   ([Adding a task](adding-a-task.md)).

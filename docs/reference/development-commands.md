@@ -26,6 +26,7 @@ Application Control can block. ruff runs as its own signed binary.
 | Tests | `uv run python -m pytest` |
 | Tests with coverage (fails under 80%) | `uv run python -m pytest --cov --cov-report=term-missing` |
 | Unit tests only | `uv run python -m pytest tests/unit` |
+| Skip the integration tests | `uv run python -m pytest -m "not integration"` |
 | Add a runtime package | `uv add <package>` |
 | Add a dev tool | `uv add --dev <package>` |
 | Check `uv.lock` matches `pyproject.toml` | `uv lock --check` |
@@ -43,5 +44,8 @@ rule, so it runs with the rest of the tests. The rules are in `tests/helpers/lay
 
 ## Test conventions
 
-- `tests/unit/` mirrors `src/app_template/`; `tests/integration/` holds tests marked `@pytest.mark.integration`.
+- `tests/unit/` mirrors `src/app_template/` (and `tests/unit/scripts/` tests `scripts/`); `tests/integration/` holds
+  tests marked `@pytest.mark.integration`.
+- `tests/integration/test_init_project.py` copies the template, runs `scripts/init_project.py` in the copy and runs
+  every check there (about 20 s; needs git, uv and uv's cache or the network). It skips itself in a project.
 - Names: `test_<unit>_<scenario>_<expected>`. Body: Arrange / Act / Assert.

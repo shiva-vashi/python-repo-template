@@ -9,6 +9,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Setup script (phase 6):** `scripts/init_project.py --name <project> --owner <@owner> [--package] [--holder]
+  [--dry-run] [--force]` renames the package folder and imports, the project and command, `app.name`,
+  `logging.service_name`, the README title, the `CODEOWNERS` owner and the `LICENSE` holder, resets the changelog,
+  records the names in `.github/template.json`, then runs `uv lock`, `uv sync` and `ruff format .`. It refuses to
+  run twice or on a dirty git tree. The `APP_` environment prefix is kept. An end-to-end test runs it on a copy of
+  the template and runs every check there. See [Creating a project](docs/template/creating-a-project.md).
+- **Template sync:** `.github/workflows/template-sync.yml` (actions-template-sync v2.6.0, pinned by commit) opens a
+  monthly pull request from the template in each project, never in the template itself. Its hook runs
+  `init_project.py --remap`, which moves the template's `src/app_template/` files onto the project's package and
+  renames the names in them; `.templatesyncignore` keeps the project's own paths. It needs the
+  `TEMPLATE_SYNC_TOKEN` secret. See [Updating from the template](docs/template/updating-from-the-template.md).
+- **Operations scripts:** `start-worker.ps1`, `start-api.ps1`, `start-web.ps1` (and `start.sh`), and
+  `register-scheduled-task.ps1`, which registers a Task Scheduler job that runs a task with `run <task> --now` on a
+  schedule, or keeps the worker running from logon, with `-WhatIf`. See
+  [Running the app](docs/operations/running.md#scripts).
 - **Template guides (phase 5):** [Creating a project](docs/template/creating-a-project.md),
   [Adding a task](docs/template/adding-a-task.md), [Adding an interface](docs/template/adding-an-interface.md),
   [Layers](docs/template/layers.md) and [Updating from the template](docs/template/updating-from-the-template.md),
@@ -61,5 +76,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- **`scripts/.gitkeep`:** the folder now holds the scripts.
 - **pip-audit from the dev group:** the audit workflow already runs it in its own environment (`uvx`), so the
   lockfile drops from 69 to 50 packages.

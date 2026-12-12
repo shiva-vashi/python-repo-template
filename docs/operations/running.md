@@ -61,8 +61,8 @@ Queue the run from the scheduler and let the worker run it, or run it in place:
 
     app-template --env prod run word-count --now
 
-With `--now` the exit code is the run's, so the scheduler sees failures. Windows Task Scheduler: action
-`<repo>\.venv\Scripts\python.exe`, arguments `-m app_template --env prod run word-count --now`, start in `<repo>`.
+With `--now` the exit code is the run's, so the scheduler sees failures. On Windows,
+`scripts/register-scheduled-task.ps1` sets up the Task Scheduler job ([Scripts](#scripts)).
 
 ## API
 
@@ -92,3 +92,31 @@ JSON over HTTP; FastAPI's docs are at `/docs`.
 shows one run with its steps, a cancel button and a priority form. Forms are accepted only from the UI's own origin
 (`Origin` or `Referer` in `server.allowed_hosts`). The UI has no sign-in, so it only listens on this machine; to
 reach it from elsewhere, put it behind a reverse proxy that authenticates.
+
+## Scripts
+
+`scripts/` starts the app from the repository root with `uv run --no-sync python -m app_template`, whichever folder
+you call them from. Each takes `-Environment dev|stage|prod` (default `dev`) and `-ConfigDir`, and sets `APP_ENV`
+(and `APP_CONFIG_DIR`) for the app only.
+
+| Script | Starts |
+|---|---|
+| `.\scripts\start-worker.ps1` | the worker |
+| `.\scripts\start-api.ps1 [-ListenHost H] [-Port P]` | the API |
+| `.\scripts\start-web.ps1 [-ListenHost H] [-Port P]` | the web UI |
+| `sh scripts/start.sh worker\|api\|web [options]` | the same on Linux or macOS (`APP_ENV` picks the environment) |
+
+`register-scheduled-task.ps1` registers a Task Scheduler job in the `\app-template\` folder that runs as you while
+you're logged on. Add `-WhatIf` to see the job without registering it, and `-Force` to replace one.
+
+```powershell
+# a task on a schedule: run <task> --now (Schedule: Once, Hourly, Daily, Weekly)
+.\scripts\register-scheduled-task.ps1 -Task word-count -Schedule Daily -At 06:30 -Environment prod
+.\scripts\register-scheduled-task.ps1 -Task word-count -Schedule Weekly -DaysOfWeek Monday,Thursday -At 07:00 -Params pattern=*.txt
+# the worker: starts at logon, restarted within a minute if it stops
+.\scripts\register-scheduled-task.ps1 -Worker -Environment prod
+```
+
+The job's name defaults to the task's (or `worker`; `-Name` changes it). A task run is stopped after
+`-TimeLimitHours` (default 12). To run a job whether or not anyone is logged on, open it in Task Scheduler and choose
+**Run whether user is logged on or not**; Windows asks for the password there.

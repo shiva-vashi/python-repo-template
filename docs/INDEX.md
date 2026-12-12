@@ -8,5 +8,5 @@ last_updated: 2026-12-12
 | Section | Pages |
 |---|---|
 | **Reference** | [Configuration](reference/configuration.md) · [Development commands](reference/development-commands.md) |
-| **Operations** | [Running the app](operations/running.md) · [Tasks](operations/tasks.md) · [Logging](operations/logging.md) |
+| **Operations** | [Running the app](operations/running.md) · [Scripts and scheduling](operations/running.md#scripts) · [Tasks](operations/tasks.md) · [Logging](operations/logging.md) |
 | **Template** | [Creating a project](template/creating-a-project.md) · [Adding a task](template/adding-a-task.md) · [Adding an interface](template/adding-an-interface.md) · [Layers](template/layers.md) · [Updating from the template](template/updating-from-the-template.md) |

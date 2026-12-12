@@ -8,48 +8,66 @@ last_updated: 2026-12-12
 [Docs](../INDEX.md) › Template › Updating from the template
 
 A project created from the template shares no git history with it, so template fixes don't arrive on their own. They
-come as a **pull request from the template**, opened on a schedule by a sync workflow.
+come as a **pull request from the template**, opened monthly by `.github/workflows/template-sync.yml`
+([AndreasAugustin/actions-template-sync](https://github.com/AndreasAugustin/actions-template-sync) v2.6.0, pinned
+by commit). The workflow skips itself in the template repository.
 
-> **Coming in phase 6:** the workflow (`.github/workflows/template-sync.yml`, using
-> [AndreasAugustin/actions-template-sync](https://github.com/AndreasAugustin/actions-template-sync)) and the
-> `.templatesyncignore` file. Until they exist, nothing on this page runs.
+## Setup
+
+The template is private, so the workflow needs a token, kept as the secret **`TEMPLATE_SYNC_TOKEN`**. It reads the
+template, and pushes the sync branch and opens the pull request in the project. The project's own `GITHUB_TOKEN`
+can't do this: it can't read another private repository, and it can't push changes to `.github/workflows/`.
+
+1. Create a **fine-grained personal access token** (GitHub › Settings › Developer settings › Fine-grained tokens):
+   - Resource owner: `shiva-vashi`; expiry: up to a year (put a reminder in the calendar).
+   - Repository access: *Only select repositories*: `python-repo-template` and the project (or every project).
+   - Permissions: **Contents** read and write, **Pull requests** read and write, **Workflows** read and write
+     (Metadata read is added for you). The token only reads the template; write access there is never used.
+2. Add it to the project: **Settings › Secrets and variables › Actions › New repository secret**, named
+   `TEMPLATE_SYNC_TOKEN` (or once, as an organization secret shared with the projects).
+3. Run the workflow once from **Actions › Template sync › Run workflow** to check it.
+
+An organization that prefers not to tie the token to a person can use a GitHub App with the same permissions,
+installed on the template and the projects, and pass its token (from `actions/create-github-app-token`) instead.
 
 ## How it works
 
-1. On a schedule (and on demand, from the **Actions** tab), the workflow in the project fetches `main` of
-   `shiva-vashi/python-repo-template`.
-2. It merges the template's changes into a new branch, leaving out every path listed in `.templatesyncignore`, and
-   opens one pull request. If the project already has an open sync pull request, that one is updated instead.
-3. CI runs on the pull request like on any other.
-4. A maintainer reviews it, resolves any conflicts on the branch, and merges it. Closing it skips that update; the
-   next scheduled run offers the template's newer changes again.
-
-The template is private, so the workflow reads it with a token that has read access to the template repository,
-kept as a repository or organization secret.
+1. The workflow pulls `main` of `shiva-vashi/python-repo-template` into a new branch. With unrelated histories,
+   every file the template has comes in as the template's version.
+2. **Remap:** the template's package arrives as `src/app_template/`. A hook runs
+   `scripts/init_project.py --remap`, which reads the project's names from `.github/template.json`, moves those
+   files onto `src/<package>/` and renames `app_template` and `app-template` in every pulled file. Then
+   `ruff format .` runs, because the names change line lengths.
+3. Every path in `.templatesyncignore` is put back as the project has it.
+4. It commits and opens one pull request, labelled `template-sync`, and closes older open sync pull requests.
+   CI runs on it like on any other.
 
 ## Reviewing a sync pull request
 
-- Read the template's `CHANGELOG.md` entries it brings in: they say what changed and why.
-- Check renamed names: template code says `app_template`; the project uses its own package name. Fix them on the
-  branch before merging.
-- Keep the project's own changes when a file conflicts; take the template's for the shared machinery (`core/`,
-  `.github/workflows/`, tooling in `pyproject.toml`).
-- Run `uv sync` and the checks ([Development commands](../reference/development-commands.md)) if dependencies or
-  `uv.lock` changed.
+The diff shows the template's version of every shared file, so it shows two things: the template's changes, and
+**the project's own edits to shared files, reverted**.
+
+- Read the template's `CHANGELOG.md` (on GitHub, since the project keeps its own) for what changed and why.
+- Restore the project's own edits the diff reverts: on the branch, `git checkout origin/main -- <file>`, or fix
+  the hunks by hand.
+- Port tooling and dependency changes to `pyproject.toml` by hand (it's ignored), then `uv lock`.
+- Files the template deleted stay in the project: delete them on the branch if the changelog says so.
+- If CI's formatting check fails, run `uv run ruff format .` on the branch.
+- Merge it. Closing it skips that update; the next run offers the template's newer changes again.
 
 ## What's ignored
 
-`.templatesyncignore` (gitignore syntax) lists the paths the sync never touches, because they belong to the
-project. The plan:
+`.templatesyncignore` lists the paths the sync never changes, because they belong to the project. Each line is a
+git pathspec: a folder name covers everything in it, and `*` also matches `/`.
 
 | Path | Why |
 |---|---|
-| `README.md`, `CHANGELOG.md` | the project's own description and history |
-| `src/<package>/ops/`, `services/`, `bootstrap.py`, `tasks.py` | the project's features and wiring |
-| `tests/unit/ops/` and the project's other tests | the project's tests |
-| `configs/scopes/`, `configs/config.<env>.json` | the project's settings |
-| `.github/CODEOWNERS` | the project's owners |
-| `uv.lock` | regenerated by `uv sync` in the project |
+| `README.md`, `CHANGELOG.md`, `LICENSE`, `.github/CODEOWNERS`, `.github/template.json` | the project's description, history, licence, owners and names |
+| `pyproject.toml`, `uv.lock` | the project's dependencies; tooling changes are ported by hand |
+| `configs/config.*.json`, `configs/scopes` | the project's settings (`config.json`, which lists every key, is synced) |
+| `src/*/bootstrap.py`, `src/*/tasks.py`, `src/*/ops/*`, `src/*/services/*`, `src/*/utilities/*`, `src/*/resources/*` | the project's features and wiring |
+| `tests/unit/ops`, `tests/unit/test_tasks.py`, `iac` | the project's tests and infrastructure |
 
-Phase 6 settles the list (and how the sync maps the template's `app_template` paths to a renamed package); a
-project can add its own paths to it.
+Everything else is shared and synced: `core/`, `interfaces/`, `main.py`, the shared tests, `docs/`, `scripts/`,
+`.github/workflows/` and the tool configs. Add the project's own paths at the end of the file. The sync never
+changes `.templatesyncignore` itself, so a project keeps its own list; copy new template entries by hand.
