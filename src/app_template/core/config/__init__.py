@@ -6,6 +6,7 @@ from app_template.core.config.models import (
     Environment,
     LoggingSettings,
     PathsSettings,
+    ServerSettings,
     Settings,
     TasksSettings,
 )
@@ -18,6 +19,7 @@ __all__ = [
     "LoadedConfig",
     "LoggingSettings",
     "PathsSettings",
+    "ServerSettings",
     "Settings",
     "TasksSettings",
     "ensure_folders",

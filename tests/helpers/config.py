@@ -33,6 +33,13 @@ BASE: dict[str, Any] = {
         "cancel_grace_seconds": 5,
         "history_keep_days": 30,
     },
+    "server": {
+        "host": "127.0.0.1",
+        "api_port": 8000,
+        "web_port": 8001,
+        "allowed_hosts": ["127.0.0.1", "localhost", "testserver"],
+        "api_token": "",
+    },
 }
 
 

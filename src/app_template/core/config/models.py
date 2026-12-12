@@ -57,8 +57,20 @@ class TasksSettings(Section):
     history_keep_days: int = Field(ge=1)  # finished runs are deleted after this
 
 
+class ServerSettings(Section):
+    """The API and web UI servers. Both bind `host`; a host other than loopback needs `api_token` for the API, and
+    the web UI refuses one (put it behind a reverse proxy that authenticates)."""
+
+    host: str = Field(min_length=1)
+    api_port: int = Field(ge=1, le=65535)
+    web_port: int = Field(ge=1, le=65535)
+    allowed_hosts: tuple[str, ...] = Field(min_length=1)  # Host headers accepted; also the web UI's allowed origins
+    api_token: str  # bearer token the API requires when set; set it with APP__SERVER__API_TOKEN, never in a file
+
+
 class Settings(Section):
     app: AppSettings
     paths: PathsSettings
     logging: LoggingSettings
     tasks: TasksSettings
+    server: ServerSettings

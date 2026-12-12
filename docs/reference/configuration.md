@@ -91,6 +91,18 @@ How the worker runs queued tasks: see [Tasks](../operations/tasks.md).
 | `cancel_grace_seconds` | `30` | how long a cancelled running run has to stop before it is terminated |
 | `history_keep_days` | `30` | finished runs kept in the database |
 
+### `server`
+
+Where the API and the web UI listen: see [Running the app](../operations/running.md).
+
+| Key | Default (`config.json`) | Meaning |
+|---|---|---|
+| `host` | `"127.0.0.1"` | address both servers bind; anything but loopback needs `api_token` for the API, and the web UI refuses it |
+| `api_port` | `8000` | the API's port |
+| `web_port` | `8001` | the web UI's port |
+| `allowed_hosts` | `["127.0.0.1", "localhost"]` | `Host` headers served; also the origins the web UI accepts forms from |
+| `api_token` | `""` | bearer token the API requires when set; a secret, so set it with `APP__SERVER__API_TOKEN` |
+
 ## Adding a setting
 
 1. Add the field to its section in `src/app_template/core/config/models.py` (no default).

@@ -4,7 +4,7 @@ A GitHub template for Python applications: layered JSON config, a logging contex
 to end, and a task runner with a priority queue, file locks and run history in SQLite. Every way into the app
 (console, API, web) goes through the same tasks.
 
-> **Status:** under construction. Phases 1–3 (skeleton, tooling, config, logging, task engine) are in place; see [CHANGELOG.md](CHANGELOG.md).
+> **Status:** under construction. Phases 1–4 (skeleton, tooling, config, logging, task engine, interfaces) are in place; see [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 
@@ -12,8 +12,13 @@ Needs [uv](https://docs.astral.sh/uv/) and Python 3.14 (`uv python install 3.14`
 
 ```powershell
 uv sync
-uv run pytest
+uv run python -m pytest
+uv run python -m app_template tasks
+uv run python -m app_template run word-count --now
 ```
+
+The last command counts the words in `var/input/*.txt` and writes `var/output/<run_id>/word_counts.json`.
+[Running the app](docs/operations/running.md) covers the console, the worker, the API and the web UI.
 
 ## Layout
 

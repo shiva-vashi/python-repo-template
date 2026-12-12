@@ -8,5 +8,5 @@ last_updated: 2026-12-12
 | Section | Pages |
 |---|---|
 | **Reference** | [Configuration](reference/configuration.md) · [Development commands](reference/development-commands.md) |
-| **Operations** | [Logging](operations/logging.md) · [Tasks](operations/tasks.md) |
+| **Operations** | [Running the app](operations/running.md) · [Tasks](operations/tasks.md) · [Logging](operations/logging.md) |
 | **Template** | Added with the project setup script (phase 6). |

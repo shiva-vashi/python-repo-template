@@ -9,6 +9,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **Interfaces (phase 4):** one `app-template` command (also `python -m app_template`); `main.py` only picks the
+  interface. The **console** queues runs (`run`, with `--now` to run here or `--wait` for a worker), lists and shows
+  them (`runs`, `queue`, `show`, `--json`), cancels and re-prioritises them, runs the **worker**, shows the config
+  and backs up the database. The **API** (FastAPI) and the **web UI** (Jinja pages) do the same over HTTP, with
+  `X-Tracking-ID` request tracking, a `Host` allow-list, an optional bearer token for the API and same-origin forms
+  for the UI. See [Running the app](docs/operations/running.md).
+- **Application layer:** `tasks.py` holds the task registry and what the interfaces call (`open_app`, `run_here`,
+  `wait_for`, `run_worker`, `run_claimed`, `backup_database`); `bootstrap.py` builds the services.
+- **Example feature:** the `word-count` task (`ops/reports/`, `services/files.py`, `utilities/text.py`) counts the
+  words in input files in three tracked steps and supports a dry run.
+- **`server` settings:** host, API and web ports, allowed hosts and the API token
+  ([Configuration](docs/reference/configuration.md#server)).
 - **Task engine (phase 3):** a SQLite-backed queue of task runs (`task_runs`, `task_steps`, numbered migrations)
   with priorities, per-run cancel and priority changes. A worker starts ready runs in priority order, one process
   per run, within `tasks.max_concurrent` OS file-lock slots (exclusive tasks take all of them; `tasks.lock_enabled`

@@ -106,16 +106,15 @@ Migrations are numbered SQL files in `src/app_template/core/db/migrations/`, app
 ```python
 from pydantic import BaseModel
 
-from app_template.core.tasking import TaskContext, TaskRegistry
-
-TASKS = TaskRegistry()
+from app_template.core.tasking import TaskContext
+from app_template.tasks import REGISTRY  # in src/app_template/tasks.py itself
 
 
 class ImportParams(BaseModel):
     source: str
 
 
-@TASKS.task("import-orders", params=ImportParams, help="Import orders from a file", supports_dry_run=True)
+@REGISTRY.task("import-orders", params=ImportParams, help="Import orders from a file", supports_dry_run=True)
 def import_orders(ctx: TaskContext, params: ImportParams) -> dict[str, int]:
     with ctx.step("read") as log:  # checks for a cancel, records the step, times it
         rows = read_orders(ctx.config, params.source, log)
@@ -125,6 +124,7 @@ def import_orders(ctx: TaskContext, params: ImportParams) -> dict[str, int]:
     return {"rows": len(rows)}
 ```
 
-Options on `task(...)`: `needs_scope`, `exclusive`, `supports_dry_run`, `priority` (the default when the caller gives
+Declare tasks in `src/app_template/tasks.py`: the function only wires services (from `bootstrap.build_services`) to
+an ops feature, as `word-count` does with `ops/reports/`. Options on `task(...)`: `needs_scope`, `exclusive`, `supports_dry_run`, `priority` (the default when the caller gives
 none), `max_attempts` and `timeout_seconds` (override the `tasks` settings). Pass the step's `log` to everything the
 step calls, so their events carry the run's IDs.
