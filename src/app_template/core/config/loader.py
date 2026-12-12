@@ -5,12 +5,15 @@ Layers, later wins:
     configs/config.json                 base: holds every key (committed)
     configs/config.<env>.json           the environment's changes: dev, stage or prod (committed, optional)
     configs/config.local.json           this machine's changes, read only when the environment is dev (gitignored)
+    configs/secrets.json                this machine's secrets, read in every environment (gitignored); only secret
+                                        keys; APP_SECRETS_FILE can point to a file elsewhere
     configs/scopes/<scope>.json         one scope's changes, when a scope is given (committed)
     APP__<SECTION>__<KEY> variables     e.g. APP__LOGGING__LEVEL=DEBUG; values are parsed as JSON when they can be
     overrides                           from the caller, e.g. CLI flags, as {"logging.level": "DEBUG"}
 
 A layer can only change keys that config.json has, so a misspelt key fails instead of being ignored. Committed
-layers may not hold secrets: those come from environment variables, or config.local.json on a dev machine.
+layers may not hold secrets: those come from secrets.json, environment variables, or config.local.json on a dev
+machine. configs/secrets.template.json (committed) lists every secret key with an empty value, to copy from.
 """
 
 import copy
@@ -30,9 +33,12 @@ from app_template.core.exceptions import ConfigError
 
 ENVIRONMENT_VARIABLE = "APP_ENV"
 CONFIG_DIR_VARIABLE = "APP_CONFIG_DIR"
+SECRETS_FILE_VARIABLE = "APP_SECRETS_FILE"
 OVERRIDE_PREFIX = "APP__"
 BASE_FILE = "config.json"
 LOCAL_FILE = "config.local.json"
+SECRETS_FILE = "secrets.json"
+SECRETS_TEMPLATE_FILE = "secrets.template.json"
 SCOPES_DIR = "scopes"
 DEFAULT_ENVIRONMENT = Environment.DEV
 
@@ -92,6 +98,11 @@ def load_config(
     apply(read_json(folder / env_file), label(folder, env_file), committed=True)
     if env is Environment.DEV:
         apply(read_json(folder / LOCAL_FILE), label(folder, LOCAL_FILE), committed=False)
+    secrets_path, secrets_source, secrets_required = secrets_location(folder, environ)
+    secrets = read_json(secrets_path, required=secrets_required)
+    if secrets is not None:
+        check_only_secrets(secrets, secrets_source)
+        apply(secrets, secrets_source, committed=False)
     if scope is not None:
         scope_file = f"{SCOPES_DIR}/{check_scope(scope)}.json"
         apply(read_json(folder / scope_file, required=True), label(folder, scope_file), committed=True)
@@ -215,8 +226,27 @@ def check_no_secrets(layer: Mapping[str, Any], source: str) -> None:
         if is_secret(dotted) and value not in (None, ""):
             variable = OVERRIDE_PREFIX + dotted.upper().replace(".", "__")
             raise ConfigError(
-                f"{source}: {dotted!r} holds a secret, and this file is committed. Leave it empty here and set "
-                f"{variable}, or put it in {LOCAL_FILE} on a dev machine."
+                f"{source}: {dotted!r} holds a secret, and this file is committed. Leave it empty here and put it in "
+                f"{SECRETS_FILE} or set {variable}."
+            )
+
+
+def secrets_location(folder: Path, environ: Mapping[str, str]) -> tuple[Path, str, bool]:
+    """(path, source label, required) of the secrets file: APP_SECRETS_FILE when set (then it must exist), else
+    the optional secrets.json in the config folder."""
+    if override := environ.get(SECRETS_FILE_VARIABLE):
+        path = Path(override).expanduser().resolve()
+        return path, str(path), True
+    return folder / SECRETS_FILE, label(folder, SECRETS_FILE), False
+
+
+def check_only_secrets(layer: Mapping[str, Any], source: str) -> None:
+    """The secrets file holds secrets only, so it doesn't become a second, every-environment config.local.json."""
+    for dotted in flatten(layer):
+        if not is_secret(dotted):
+            raise ConfigError(
+                f"{source}: {dotted!r} isn't a secret, and {SECRETS_FILE} holds only secrets. Put it in an "
+                f"environment file, or in {LOCAL_FILE} on a dev machine."
             )
 
 

@@ -65,7 +65,7 @@ git pathspec: a folder name covers everything in it, and `*` also matches `/`.
 |---|---|
 | `README.md`, `CHANGELOG.md`, `LICENSE`, `.github/CODEOWNERS`, `.github/template.json` | the project's description, history, licence, owners and names |
 | `pyproject.toml`, `uv.lock` | the project's dependencies; tooling changes are ported by hand |
-| `configs/config.*.json`, `configs/scopes` | the project's settings (`config.json`, which lists every key, is synced) |
+| `configs/config.*.json`, `configs/scopes`, `configs/secrets.template.json` | the project's settings and secret keys (`config.json`, which lists every key, is synced) |
 | `src/*/bootstrap.py`, `src/*/tasks.py`, `src/*/ops/*`, `src/*/services/*`, `src/*/utilities/*`, `src/*/resources/*` | the project's features and wiring |
 | `tests/unit/ops`, `tests/unit/test_tasks.py`, `iac` | the project's tests and infrastructure |
 

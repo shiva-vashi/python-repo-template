@@ -66,10 +66,12 @@ that name them.
 
 ```powershell
 Copy-Item configs\config.local.example.json configs\config.local.json
+Copy-Item configs\secrets.template.json configs\secrets.json
 ```
 
-Edit `config.local.json` for this machine (it's gitignored and read only in `dev`): see
-[Configuration](../reference/configuration.md).
+Edit `config.local.json` for this machine (it's gitignored and read only in `dev`), and put this machine's secrets in
+`secrets.json` (it's gitignored and read in every environment): see
+[Configuration](../reference/configuration.md#secrets).
 
 ## 4. Run the checks
 
