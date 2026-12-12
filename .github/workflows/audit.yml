@@ -34,8 +34,11 @@ jobs:
       - name: Audit uv.lock
         run: |
           uv export --locked --no-dev --no-emit-project --no-hashes --no-annotate --no-header -o requirements-audit.txt
-          ignored=""
+          # One "--ignore-vuln <id>" pair per advisory ID listed in .pip-audit-ignore.txt (comments and blanks skipped).
+          ignored=()
           if [ -f .pip-audit-ignore.txt ]; then
-            ignored=$(grep -v '^#' .pip-audit-ignore.txt | grep . | sed 's/^/--ignore-vuln /' | tr '\n' ' ')
+            while read -r id _; do
+              ignored+=(--ignore-vuln "$id")
+            done < <(grep -v '^#' .pip-audit-ignore.txt | grep .)
           fi
-          uvx pip-audit -r requirements-audit.txt --no-deps --disable-pip --progress-spinner off $ignored
+          uvx pip-audit -r requirements-audit.txt --no-deps --disable-pip --progress-spinner off "${ignored[@]}"

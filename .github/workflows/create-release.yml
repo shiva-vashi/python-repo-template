@@ -104,9 +104,14 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   tests:
-    name: CI
+    name: Build and test
     needs: validate
-    uses: ./.github/workflows/ci.yml
+    # A called workflow can't have more permissions than its caller, so grant what its report job asks for.
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    uses: ./.github/workflows/build-and-test.yml
     with:
       # Test the exact commit that will be tagged, not the branch the workflow was started from.
       ref: ${{ needs.validate.outputs.sha }}

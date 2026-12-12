@@ -7,6 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **`ci.yml` is now `build-and-test.yml`** (workflow "Build and Test"); the `Lint, types and tests` check keeps its
+  name, so rulesets are unchanged. It also writes a coverage table to the run summary, and a new
+  `Publish test report` job (the only one with write access) posts the `Unit test results` check
+  (EnricoMi/publish-unit-test-result-action v2.26.0) and one coverage comment on each pull request that it keeps up
+  to date (marocchino/sticky-pull-request-comment v4.0.0), both pinned by commit. Dependabot and fork pull requests
+  skip them. The template sync never deletes files, so **in a project, delete `.github/workflows/ci.yml`** after
+  the sync that brings `build-and-test.yml`.
+
 ### Added
 
 - **`stage` → `main` branch flow:** changes go into `stage` by pull request, and only `stage` merges into `main`.
@@ -24,7 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Create Release:** `create-release.yml`, started by hand with a version and a branch, checks the version against
   `pyproject.toml` and that the tag is new, runs CI on the branch's tip, then tags it `v<version>` and creates a
   GitHub release from the CHANGELOG section. A version with a suffix such as `-rc.1` is a pre-release and may come
-  from `stage`; stable releases only come from `main`. `ci.yml` can now be called by another workflow with a `ref`.
+  from `stage`; stable releases only come from `main`. `build-and-test.yml` can be called by another workflow with a `ref`.
 - **Create Pull Request:** `create-pr.yml`, started by hand, opens or updates a pull request whose body is the pull
   request template with the branch's new CHANGELOG entries under "What and why" (`.github/scripts/pr-body.sh`, which
   also previews a body locally). An optional `PR_TOKEN` secret lets CI run on the pull requests it opens.
