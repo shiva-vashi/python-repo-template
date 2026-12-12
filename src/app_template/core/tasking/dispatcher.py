@@ -32,15 +32,19 @@ STALE_LOCK_SECONDS = 86400.0
 
 class RunProcess(Protocol):
     @property
-    def pid(self) -> int: ...
+    def pid(self) -> int:
+        """The operating system's process ID."""
 
-    def poll(self) -> int | None: ...
+    def poll(self) -> int | None:
+        """The exit code once the process has ended, otherwise None."""
 
-    def terminate(self) -> None: ...
+    def terminate(self) -> None:
+        """Ask the process to stop."""
 
 
 class Launcher(Protocol):
-    def launch(self, run: RunRecord) -> RunProcess: ...
+    def launch(self, run: RunRecord) -> RunProcess:
+        """Start the process that executes a claimed run."""
 
 
 @dataclass(frozen=True)

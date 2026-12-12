@@ -8,7 +8,7 @@ refused, so another site can't make the browser queue or cancel runs.
 import json
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -104,16 +104,22 @@ def create_app(app: tasks.App) -> FastAPI:
             dry_run=dry_run,
             source=SOURCE,
         )
-        return RedirectResponse(f"/runs/{record.run_id}", status.HTTP_303_SEE_OTHER)
+        return run_redirect(record.run_id)
 
     @web.post("/runs/{run_id}/cancel", dependencies=[Depends(same_origin)])
     def cancel(request: Request, run_id: str) -> Response:
-        app.queue.cancel(run_id, ctx=request_log(request))
-        return RedirectResponse(f"/runs/{run_id}", status.HTTP_303_SEE_OTHER)
+        record = app.queue.cancel(run_id, ctx=request_log(request))
+        return run_redirect(record.run_id)
 
     @web.post("/runs/{run_id}/priority", dependencies=[Depends(same_origin)])
     def set_priority(request: Request, run_id: str, priority: Annotated[int, Form()]) -> Response:
-        app.queue.set_priority(run_id, priority, ctx=request_log(request))
-        return RedirectResponse(f"/runs/{run_id}", status.HTTP_303_SEE_OTHER)
+        record = app.queue.set_priority(run_id, priority, ctx=request_log(request))
+        return run_redirect(record.run_id)
 
     return web
+
+
+def run_redirect(run_id: str) -> RedirectResponse:
+    """Redirect to a run's page on this site. The ID is the stored one, quoted, so the target is always a local
+    path under /runs/."""
+    return RedirectResponse(f"/runs/{quote(run_id, safe='')}", status.HTTP_303_SEE_OTHER)

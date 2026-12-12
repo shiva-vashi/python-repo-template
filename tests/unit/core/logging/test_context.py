@@ -142,9 +142,12 @@ def test_span_exception_logs_warning_with_error_and_reraises(caplog: pytest.LogC
     # Arrange
     ctx = LogContext.start("trk-1")
 
+    def download() -> None:
+        raise ConnectionError("refused")
+
     # Act
     with pytest.raises(ConnectionError), ctx.span("orders.download"):
-        raise ConnectionError("refused")
+        download()
 
     # Assert
     [event] = events(caplog)

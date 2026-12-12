@@ -13,9 +13,11 @@ REPORT_FILE = "word_counts.json"
 
 
 class FileSource(Protocol):
-    def find(self, pattern: str) -> list[str]: ...
+    def find(self, pattern: str) -> list[str]:
+        """Relative paths of the input files matching a glob pattern."""
 
-    def read_text(self, relative: str) -> str: ...
+    def read_text(self, relative: str) -> str:
+        """The text of one input file."""
 
 
 class WordCountParams(BaseModel):
