@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- **Release guide:** [Releasing](docs/operations/releasing.md) covers picking the version, bumping
+  `pyproject.toml`, `uv.lock` and `CHANGELOG.md` in a pull request, merging `stage` into `main` and running
+  **Create Release**, with a fix for each of its errors. Every *Validate inputs* error in `create-release.yml` now
+  ends with a link to that page on the branch being released.
+
 ## [1.0.0] - 2026-12-12
 
 ### Changed

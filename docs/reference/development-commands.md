@@ -45,7 +45,7 @@ The workflows in `.github/workflows/`:
 | `enforce-branch-rule.yml` | `Source must be stage` | pull requests to `main` | fails unless the pull request comes from this repository's `stage` |
 | `dependabot-auto-merge.yml` | `Auto-merge Dependabot PRs` | Dependabot pull requests to `stage` | approves patch and minor updates and turns on auto-merge; majors wait for a person |
 | `create-pr.yml` | `Create or update pull request`, `Update pull request body` | by hand (**Actions › Create Pull Request**), and when a pull request is opened, reopened or gets new commits | by hand: opens or updates a pull request with the template and the branch's new CHANGELOG entries. On a pull request: fills an empty or unedited-template body, then refreshes only its CHANGELOG section on every push (see below) |
-| `create-release.yml` | `Validate inputs`, `Build and test`, `Publish release` | by hand (**Actions › Create Release**) | runs CI on the branch's tip, tags it `v<version>` and creates a GitHub release from the CHANGELOG |
+| `create-release.yml` | `Validate inputs`, `Build and test`, `Publish release` | by hand (**Actions › Create Release**) | runs CI on the branch's tip, tags it `v<version>` and creates a GitHub release from the CHANGELOG; each error links to [Releasing](../operations/releasing.md) |
 | `template-sync.yml` | `Sync from the template` | the 1st of each month, in projects only | see [Updating from the template](../template/updating-from-the-template.md) |
 
 CodeQL and Dependency Review are free on public repositories only. In a private repository without GitHub Advanced
@@ -75,7 +75,8 @@ bash .github/scripts/pr-body.sh --update body.md origin/stage origin/<branch> > 
    body as the template: **Update pull request body** fills it with the branch's CHANGELOG entries and keeps them
    current on every push.
 2. When `stage` is ready to release, open a pull request from `stage` into `main`.
-3. Run **Create Release** on `main`. A pre-release (`1.1.0-rc.1`) can be cut from `stage` first.
+3. Run **Create Release** on `main`. A pre-release (`1.1.0-rc.1`) can be cut from `stage` first. Bump the version
+   in a pull request before either: [Releasing](../operations/releasing.md) has the steps.
 
 Dependabot's security updates always target the default branch (`main`), not `stage`, so `Source must be stage`
 fails on them: retarget the pull request to `stage`, or make `stage` the default branch.

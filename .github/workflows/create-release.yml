@@ -3,8 +3,8 @@ name: Create Release
 # Tags the tip of main (or, for a pre-release, of stage) as v<version> and creates a GitHub release, only after CI
 # passes on that exact commit. A version with a suffix such as -rc.1 is a pre-release; stable releases only come
 # from main. The version must match `version` in pyproject.toml, so bump it (and give CHANGELOG.md a
-# "## [<version>]" section) in a pull request first. The release notes are that CHANGELOG section, or
-# "## [Unreleased]" when there isn't one.
+# "## [<version>]" section) in a pull request first: docs/operations/releasing.md has the steps. The release
+# notes are that CHANGELOG section, or "## [Unreleased]" when there isn't one.
 
 on:
   workflow_dispatch:
@@ -73,27 +73,29 @@ jobs:
         run: |
           # Spaces pasted around the input would otherwise fail the checks with a hard-to-see reason.
           VERSION="$(echo "$VERSION" | xargs)"
+          # Every error ends with a link to the release steps, on the branch being released.
+          guide="See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TARGET_BRANCH/docs/operations/releasing.md"
           semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
           if [[ ! "$VERSION" =~ $semver ]]; then
-            echo "::error::'$VERSION' is not a valid Semantic Version: it needs three numbers, MAJOR.MINOR.PATCH (e.g. 1.0.0, 1.2.3, or 1.2.3-rc.1), with no leading v and no leading zeros."
+            echo "::error::'$VERSION' is not a valid Semantic Version: it needs three numbers, MAJOR.MINOR.PATCH (e.g. 1.0.0, 1.2.3, or 1.2.3-rc.1), with no leading v and no leading zeros. $guide"
             exit 1
           fi
           # A pre-release (1.1.0-rc.1) only needs pyproject.toml at its base version (1.1.0).
           base="${VERSION%%[-+]*}"
           project_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)"
           if [ "$base" != "$project_version" ]; then
-            echo "::error::pyproject.toml has version $project_version, not $base. Bump it in a pull request first."
+            echo "::error::pyproject.toml has version $project_version, not $base. Bump it in a pull request first. $guide"
             exit 1
           fi
           tag="v$VERSION"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-            echo "::error::Tag $tag already exists."
+            echo "::error::Tag $tag already exists. Pick the next version and bump it. $guide"
             exit 1
           fi
           prerelease=false
           if [[ "$VERSION" == *-* ]]; then prerelease=true; fi
           if [ "$prerelease" = "false" ] && [ "$TARGET_BRANCH" != "main" ]; then
-            echo "::error::Stable releases can only be created from main. Use a pre-release version (e.g. $VERSION-rc.1) on stage."
+            echo "::error::Stable releases can only be created from main. Use a pre-release version (e.g. $VERSION-rc.1) on stage. $guide"
             exit 1
           fi
           {
