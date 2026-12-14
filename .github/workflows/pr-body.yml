@@ -1,131 +1,17 @@
 name: Pull Request Body
 
-# Keeps each open pull request's body current while CI runs on it. It runs whenever one of the workflows below starts
-# or finishes for a pull request, and rewrites two generated sections of the body:
-# - CHANGELOG: a body that is empty or still the unedited template is filled with the template and the branch's new
-#   CHANGELOG entries (.github/scripts/pr-body.sh). In a body with the <!-- pr-body:changelog:start/end --> markers,
-#   only the lines between them are rewritten.
-# - Checks: between <!-- pr-body:checks:start/end -->, one box per check for the head commit, plus a new CHANGELOG
-#   entry and a changed page under docs/ (.github/scripts/pr_checks.py). A body without those markers gets the
-#   section appended.
-# The rest of the body (testing notes, ticked boxes) stays as written.
-#
-# workflow_run always runs this file and the scripts from the default branch, with a token that can edit pull
-# requests, also for forks and Dependabot. So the job only reads the pull request's files (git show, git diff) and
-# never runs them. GitHub only starts this workflow once the file is on the default branch.
-
 on:
   workflow_run:
-    # The `name:` of each workflow pr_checks.py reports on. Add a workflow here when you add it to CHECKS there.
     workflows: [Build and Test, Workflow Lint, Dependency audit, CodeQL, Dependency Review, Enforce Branch Rule, Version Bump]
     types: [requested, completed]
 
 permissions:
   contents: read
-  actions: read
-  pull-requests: write
-
-# One update at a time per branch. A newer run replaces one that is waiting; each run reads the current state anyway.
-concurrency:
-  group: pr-body-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
-  cancel-in-progress: false
 
 jobs:
-  update:
-    name: Update pull request body
-    # Pushes to main and stage also run CI; only runs for a pull request have a body to update.
-    if: github.event.workflow_run.event == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # The event lists no pull requests for forks, so find it by its head commit. No match means the branch has
-      # moved on since that run started, and the run for the new commit updates the body instead.
-      - name: Find the pull request
-        id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          found="$(gh pr list --repo "$REPO" --state open --limit 200 --json number,headRefOid,baseRefName \
-            --jq "first(.[] | select(.headRefOid == \"$HEAD_SHA\")) | \"\(.number) \(.baseRefName)\"")"
-          if [ -z "$found" ]; then
-            echo "::notice::No open pull request has $HEAD_SHA as its head commit; nothing to update."
-            exit 0
-          fi
-          read -r number base <<< "$found"
-          {
-            echo "number=$number"
-            echo "base=$base"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Check out the default branch
-        if: steps.pr.outputs.number != ''
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Fetch the pull request
-        id: fetch
-        if: steps.pr.outputs.number != ''
-        env:
-          NUMBER: ${{ steps.pr.outputs.number }}
-          BASE: ${{ steps.pr.outputs.base }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          git fetch --no-tags origin "$BASE" "+refs/pull/$NUMBER/head:refs/remotes/pull/head"
-          if git cat-file -e "$HEAD_SHA^{commit}" 2> /dev/null; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$HEAD_SHA is no longer on pull request #$NUMBER; nothing to update."
-          fi
-
-      # The body is read now, not taken from an event, so edits made since the run started are kept.
-      - name: Build the body
-        id: build
-        if: steps.fetch.outputs.ok == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          NUMBER: ${{ steps.pr.outputs.number }}
-          BASE: ${{ steps.pr.outputs.base }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          # Compare without carriage returns, trailing spaces and blank lines: GitHub's copy of the template differs
-          # from the file only in those.
-          normalize() { tr -d '\r' | sed 's/[[:space:]]*$//' | grep -v '^$' || true; }
-          gh pr view "$NUMBER" --repo "$REPO" --json body --jq .body > current-body.md
-          if [ -z "$(normalize < current-body.md)" ] \
-            || [ "$(normalize < current-body.md)" = "$(normalize < .github/pull_request_template.md)" ]; then
-            bash .github/scripts/pr-body.sh "origin/$BASE" "$HEAD_SHA" > changelog-body.md
-          elif tr -d '\r' < current-body.md | grep -qxF '<!-- pr-body:changelog:start -->' \
-            && tr -d '\r' < current-body.md | grep -qxF '<!-- pr-body:changelog:end -->'; then
-            bash .github/scripts/pr-body.sh --update current-body.md "origin/$BASE" "$HEAD_SHA" > changelog-body.md
-          else
-            cp current-body.md changelog-body.md
-          fi
-          python3 .github/scripts/pr_checks.py --repo "$REPO" --sha "$HEAD_SHA" --base "origin/$BASE" \
-            --body changelog-body.md > pr-body.md
-          cat pr-body.md
-          if [ "$(tr -d '\r' < current-body.md)" = "$(cat pr-body.md)" ]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::The body is already up to date."
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Write the body
-        if: steps.build.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          NUMBER: ${{ steps.pr.outputs.number }}
-          TRIGGER: ${{ github.event.workflow_run.name }}
-          ACTION: ${{ github.event.action }}
-        run: |
-          gh pr edit "$NUMBER" --repo "$REPO" --body-file pr-body.md
-          {
-            echo "## Updated the body of pull request #$NUMBER"
-            echo "- After **$TRIGGER** was $ACTION"
-            echo "- https://github.com/$REPO/pull/$NUMBER"
-          } >> "$GITHUB_STEP_SUMMARY"
+  body:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    uses: shiva-vashi/shared-workflows/.github/workflows/pr-body.yml@v1

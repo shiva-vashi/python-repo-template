@@ -21,7 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   lint and format, mypy, tests with coverage, actionlint, CodeQL, Dependency Review, the dependency audit and the
   source-branch rule, plus whether `CHANGELOG.md` has a new entry and whether a page under `docs/` changed. Each box
   shows ✅ passed, ❌ failed, ⏳ running or ➖ not run, with a link to its job, and resets on every push. Written by
-  `.github/scripts/pr_checks.py`. See [Pull request body](docs/reference/development-commands.md#pull-request-body).
+  the shared repository's `scripts/pr_checks.py`. See [Pull request body](docs/reference/development-commands.md#pull-request-body).
 
 ### Changed
 
@@ -31,6 +31,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `create-pr.yml` now only runs by hand. The four checklist items CI now verifies left the template's **Checklist**,
   which keeps "New behavior has tests" and "No secrets committed". `pr-body.sh` keeps the template's
   `<!-- pr-body:... -->` markers when it fills a body. `pr-body.yml` only starts working once it is on `main`.
+- **The workflows now call [shiva-vashi/shared-workflows](https://github.com/shiva-vashi/shared-workflows) at
+  `@v1`:** `build-and-test.yml`, `audit.yml`, `create-release.yml` (with `python_version: "3.14"`),
+  `actionlint.yml`, `codeql.yml`, `dependency-review.yml`, `enforce-branch-rule.yml`, `version-bump.yml`,
+  `dependabot-auto-merge.yml`, `create-pr.yml` and `pr-body.yml` are short callers that keep their file and workflow
+  names. `template-sync.yml` stays local. **Required checks are renamed** (a called workflow's check is
+  `<caller job> / <job>`): `Lint, types and tests` is now `ci / Lint, types and tests`, `Source must be stage` is
+  now `branch-rule / Source must be stage`, and `Version bumped` is now `version-bump / Version bumped`. Update the
+  rulesets ([Branches](docs/reference/development-commands.md#branches)).
+
+### Removed
+
+- **`.github/scripts/pr-body.sh`:** the shared workflows bring their own copy.
+- **`SECURITY.md`:** GitHub shows the organization's policy from `shiva-vashi/.github` instead. The template sync
+  never deletes files, so **in a project, delete `.github/scripts/` and `SECURITY.md`** after the
+  sync that brings this change.
 
 ## [1.0.0] - 2026-12-12
 

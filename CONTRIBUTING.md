@@ -8,4 +8,5 @@
    (with its `last_updated` date).
 5. Open a pull request into `stage` using the template, or run **Actions › Create Pull Request**.
 
-Report security problems privately: see [SECURITY.md](SECURITY.md).
+Report security problems privately: see the
+[shiva-vashi security policy](https://github.com/shiva-vashi/.github/blob/main/SECURITY.md).

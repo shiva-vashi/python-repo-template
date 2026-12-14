@@ -1,34 +1,14 @@
 name: Workflow Lint
 
-# Lints the workflow files, including their run: scripts through shellcheck.
-
 on:
   push:
-    branches: [main, stage]
     paths: [".github/workflows/**"]
   pull_request:
-    branches: [main, stage]
     paths: [".github/workflows/**"]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: actionlint-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  actionlint:
-    name: actionlint
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v7
-
-      # Official image pinned to a release; it includes shellcheck.
-      - name: Run actionlint
-        uses: docker://rhysd/actionlint:1.7.12
-        with:
-          args: -color
+  lint:
+    uses: shiva-vashi/shared-workflows/.github/workflows/actionlint.yml@v1

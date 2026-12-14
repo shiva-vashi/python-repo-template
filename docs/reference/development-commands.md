@@ -1,6 +1,6 @@
 ---
 title: Development commands
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 ---
 
 # Development commands
@@ -33,21 +33,24 @@ Application Control can block. ruff runs as its own signed binary.
 
 ## CI
 
-The workflows in `.github/workflows/`:
+The workflows in `.github/workflows/`. Those marked *(shared)* are short callers of
+[shiva-vashi/shared-workflows](https://github.com/shiva-vashi/shared-workflows) pinned at `@v1`, which holds the
+jobs and their scripts, so a fix there reaches this repository with no change here. A called workflow's check is
+named `<caller job> / <job>`.
 
-| Workflow | Job (check name) | Runs on | Does |
+| Workflow | Check name | Runs on | Does |
 |---|---|---|---|
-| `build-and-test.yml` | `Lint, types and tests`, `Publish test report` | every pull request, pushes to `main` and `stage`, and when `create-release.yml` calls it | the lint, format, type and test commands above; writes a coverage table to the run summary, and on pushes and pull requests publishes the `Unit test results` check and one coverage comment on the pull request that it keeps up to date |
-| `audit.yml` | `pip-audit (report only)` | changes to `pyproject.toml` or `uv.lock`, Mondays | reports known advisories in the runtime packages; never blocks |
-| `codeql.yml` | `Analyze (python)`, `Analyze (actions)` | pull requests and pushes to `main` and `stage`, Mondays | CodeQL security scan of the code and the workflow files; results under **Security › Code scanning** |
-| `dependency-review.yml` | `Dependency Review` | pull requests to `main` and `stage` | fails when a pull request adds a dependency with a known high or critical vulnerability |
-| `version-bump.yml` | `Version bumped` | pull requests to `main` | fails unless `[project].version` in `pyproject.toml` is higher than on the base branch |
-| `actionlint.yml` | `actionlint` | changes to `.github/workflows/` | lints the workflow files, `run:` scripts included |
-| `enforce-branch-rule.yml` | `Source must be stage` | pull requests to `main` | fails unless the pull request comes from this repository's `stage` |
-| `dependabot-auto-merge.yml` | `Auto-merge Dependabot PRs` | Dependabot pull requests to `stage` | approves patch and minor updates and turns on auto-merge; majors wait for a person |
-| `create-pr.yml` | `Create or update pull request` | by hand (**Actions › Create Pull Request**) | opens or updates a pull request with the template and the branch's new CHANGELOG entries |
-| `pr-body.yml` | `Update pull request body` | when one of the workflows above starts or finishes for a pull request (from this repository, a fork or Dependabot) | fills an empty or unedited-template body, refreshes its CHANGELOG section and rewrites its checks section (see below) |
-| `create-release.yml` | `Validate inputs`, `Build and test`, `Publish release` | by hand (**Actions › Create Release**) | runs CI on the branch's tip, tags it `v<version>` and creates a GitHub release from the CHANGELOG; each error links to [Releasing](../operations/releasing.md) |
+| `build-and-test.yml` *(shared)* | `ci / Lint, types and tests`, `ci / Publish test report` | every pull request, pushes to `main` and `stage` | the lint, format, type and test commands above, on Python 3.14; writes a coverage table to the run summary, and on pushes and pull requests publishes the `Unit test results` check and one coverage comment on the pull request that it keeps up to date |
+| `audit.yml` *(shared)* | `audit / pip-audit (report only)` | pull requests that change `pyproject.toml` or `uv.lock`, Mondays | reports known advisories in the runtime packages; never blocks |
+| `codeql.yml` *(shared)* | `codeql / Analyze (python)`, `codeql / Analyze (actions)` | pull requests and pushes to `main` and `stage`, Mondays | CodeQL security scan of the code and the workflow files; results under **Security › Code scanning** |
+| `dependency-review.yml` *(shared)* | `review / Dependency Review` | pull requests to `main` and `stage` | fails when a pull request adds a dependency with a known high or critical vulnerability |
+| `version-bump.yml` *(shared)* | `version-bump / Version bumped` | pull requests to `main` | fails unless `[project].version` in `pyproject.toml` is higher than on the base branch |
+| `actionlint.yml` *(shared)* | `lint / actionlint` | changes to `.github/workflows/` | lints the workflow files, `run:` scripts included |
+| `enforce-branch-rule.yml` *(shared)* | `branch-rule / Source must be stage` | pull requests to `main` | fails unless the pull request comes from this repository's `stage` |
+| `dependabot-auto-merge.yml` *(shared)* | `auto-merge / Auto-merge Dependabot PRs` | Dependabot pull requests to `stage` | approves patch and minor updates and turns on auto-merge; majors wait for a person |
+| `create-pr.yml` *(shared)* | `pr / Create or update pull request` | by hand (**Actions › Create Pull Request**) | opens or updates a pull request with the template and the branch's new CHANGELOG entries |
+| `pr-body.yml` *(shared)* | `body / Update pull request body` | when one of the workflows above starts or finishes for a pull request (from this repository, a fork or Dependabot) | fills an empty or unedited-template body, refreshes its CHANGELOG section and rewrites its checks section (see below) |
+| `create-release.yml` *(shared)* | `release / Validate inputs`, `release / Build and test / Lint, types and tests`, `release / Publish release` | by hand (**Actions › Create Release**) | runs Build and Test (Python 3.14) on the branch's tip, tags it `v<version>` and creates a GitHub release from the CHANGELOG; each error links to [Releasing](../operations/releasing.md) |
 | `template-sync.yml` | `Sync from the template` | the 1st of each month, in projects only | see [Updating from the template](../template/updating-from-the-template.md) |
 
 CodeQL and Dependency Review are free on public repositories only. In a private repository without GitHub Advanced
@@ -78,26 +81,26 @@ all pass shows its task list as complete. The boxes are for reading only: merges
 required checks, and the next update overwrites anything changed in the section. Don't edit the body while an update
 is running: it would overwrite that edit.
 
-`workflow_run` always runs `pr-body.yml` and its scripts from the default branch (`main`), with a token that can edit
-pull requests, so it only reads a pull request's files and never runs them. It starts working once it is on `main`.
-To add a check, add a `Check` to `CHECKS` in `.github/scripts/pr_checks.py` and its workflow's `name:` to
-`workflow_run.workflows` in `pr-body.yml`.
+`workflow_run` always runs `pr-body.yml` from the default branch (`main`), with a token that can edit pull requests,
+so it only reads a pull request's files and never runs them. It starts working once it is on `main`. The checks it
+lists are `CHECKS` in the shared repository's `scripts/pr_checks.py`; `workflow_run.workflows` in `pr-body.yml`
+names the workflows it listens to, by their `name:`.
 
 Preview the body for a branch, the CHANGELOG update to a body, or the checks section for a commit (Git Bash, with
-`gh` signed in):
+`gh` signed in and shared-workflows cloned next to this repository):
 
 ```bash
-bash .github/scripts/pr-body.sh origin/stage origin/<branch> > body.md
-bash .github/scripts/pr-body.sh --update body.md origin/stage origin/<branch> > updated.md
-python .github/scripts/pr_checks.py --repo <owner>/<repo> --sha <commit> --base origin/stage --body body.md
+bash ../shared-workflows/scripts/pr-body.sh origin/stage origin/<branch> > body.md
+bash ../shared-workflows/scripts/pr-body.sh --update body.md origin/stage origin/<branch> > updated.md
+python ../shared-workflows/scripts/pr_checks.py --repo <owner>/<repo> --sha <commit> --base origin/stage --body body.md
 ```
 
 ## Branches
 
 | Branch | Takes | Protected by its ruleset with |
 |---|---|---|
-| `stage` | pull requests from feature branches, Dependabot and the template sync | a pull request, resolved conversations, `Lint, types and tests` |
-| `main` | pull requests from `stage` only | the same, plus `Source must be stage` |
+| `stage` | pull requests from feature branches, Dependabot and the template sync | a pull request, resolved conversations, `ci / Lint, types and tests` |
+| `main` | pull requests from `stage` only | the same, plus `branch-rule / Source must be stage` and `version-bump / Version bumped` |
 
 1. Branch from `stage`, push, and open a pull request into `stage` (or run **Create Pull Request**). Leave the
    body as the template: **Update pull request body** fills it with the branch's CHANGELOG entries and ticks the
@@ -106,8 +109,9 @@ python .github/scripts/pr_checks.py --repo <owner>/<repo> --sha <commit> --base 
 3. Run **Create Release** on `main`. A pre-release (`1.1.0-rc.1`) can be cut from `stage` first. Bump the version
    in a pull request before either: [Releasing](../operations/releasing.md) has the steps.
 
-Dependabot's security updates always target the default branch (`main`), not `stage`, so `Source must be stage`
-fails on them: retarget the pull request to `stage`, or make `stage` the default branch.
+Dependabot's security updates always target the default branch (`main`), not `stage`, so
+`branch-rule / Source must be stage` fails on them: retarget the pull request to `stage`, or make `stage` the
+default branch.
 
 ## Layer rules
 
