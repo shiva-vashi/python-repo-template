@@ -1,6 +1,6 @@
 ---
 title: Creating a project
-last_updated: 2026-12-12
+last_updated: 2026-12-13
 ---
 
 # Creating a project
@@ -93,8 +93,9 @@ All must pass before the first commit; CI runs the same checks
 - Update `README.md`'s description and status.
 - Create the `stage` branch from `main` and push it (`git push origin main:stage`). Dependabot, the template sync
   and every pull request target it ([Branches](../reference/development-commands.md#branches)).
-- In **Settings**: add a ruleset for `stage` and one for `main` (pull requests, the `Lint, types and tests` check,
-  and on `main` also `Source must be stage`), and turn on Dependabot security updates and **Allow auto-merge**.
+- In **Settings**: add a ruleset for `stage` and one for `main` (pull requests, the `ci / Lint, types and tests` check,
+  and on `main` also `branch-rule / Source must be stage` and `version-bump / Version bumped`), and turn on
+  Dependabot security updates and **Allow auto-merge**.
 - Add the `TEMPLATE_SYNC_TOKEN` secret so template updates arrive
   ([Updating from the template](updating-from-the-template.md#setup)).
 - Remove the `word-count` example once the first real task exists, or keep it as a reference

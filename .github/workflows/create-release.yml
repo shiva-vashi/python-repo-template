@@ -1,41 +1,33 @@
 name: Create Release
 
-# Tags the tip of main (or, for a pre-release, of stage) as v<version> and creates a GitHub release, only after CI
-# passes on that exact commit. A version with a suffix such as -rc.1 is a pre-release; stable releases only come
-# from main. The version must match `version` in pyproject.toml, so bump it (and give CHANGELOG.md a
-# "## [<version>]" section) in a pull request first: docs/operations/releasing.md has the steps. The release
-# notes are that CHANGELOG section, or "## [Unreleased]" when there isn't one.
-
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, Semantic Versioning without the leading v (e.g. 1.0.0 or 1.1.0-rc.1)"
+        description: "Version without the leading v (e.g. 1.0.0 or 1.1.0-rc.1)"
         required: true
         type: string
       target_branch:
-        description: "Branch to tag (stable releases must come from main; pre-releases may come from main or stage)"
+        description: "Branch to tag (stable releases only from main)"
         required: true
         type: choice
+        options: [main, stage]
         default: main
-        options:
-          - main
-          - stage
       title:
         description: "Release title (defaults to v<version>)"
         required: false
         type: string
       notes:
-        description: "Extra release notes shown above the changelog section"
+        description: "Extra notes above the changelog section"
         required: false
         type: string
       generate_notes:
-        description: "Append GitHub's auto-generated notes (merged PRs and contributors)"
+        description: "Append GitHub's generated notes"
         required: false
         type: boolean
         default: true
       draft:
-        description: "Create the release as a draft"
+        description: "Create as a draft"
         required: false
         type: boolean
         default: false
@@ -44,136 +36,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: create-release
+  group: release
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Validate inputs
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      tag: ${{ steps.check.outputs.tag }}
-      sha: ${{ steps.check.outputs.sha }}
-      version: ${{ steps.check.outputs.version }}
-      prerelease: ${{ steps.check.outputs.prerelease }}
-    steps:
-      - name: Check out ${{ inputs.target_branch }}
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.target_branch }}
-          fetch-depth: 0
-
-      # Inputs reach the script through env, never ${{ }} inside run, so they can't inject shell commands.
-      - name: Validate version, branch and tag
-        id: check
-        env:
-          VERSION: ${{ inputs.version }}
-          TARGET_BRANCH: ${{ inputs.target_branch }}
-        run: |
-          # Spaces pasted around the input would otherwise fail the checks with a hard-to-see reason.
-          VERSION="$(echo "$VERSION" | xargs)"
-          # Every error ends with a link to the release steps, on the branch being released.
-          guide="See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TARGET_BRANCH/docs/operations/releasing.md"
-          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
-          if [[ ! "$VERSION" =~ $semver ]]; then
-            echo "::error::'$VERSION' is not a valid Semantic Version: it needs three numbers, MAJOR.MINOR.PATCH (e.g. 1.0.0, 1.2.3, or 1.2.3-rc.1), with no leading v and no leading zeros. $guide"
-            exit 1
-          fi
-          # A pre-release (1.1.0-rc.1) only needs pyproject.toml at its base version (1.1.0).
-          base="${VERSION%%[-+]*}"
-          project_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)"
-          if [ "$base" != "$project_version" ]; then
-            echo "::error::pyproject.toml has version $project_version, not $base. Bump it in a pull request first. $guide"
-            exit 1
-          fi
-          tag="v$VERSION"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-            echo "::error::Tag $tag already exists. Pick the next version and bump it. $guide"
-            exit 1
-          fi
-          prerelease=false
-          if [[ "$VERSION" == *-* ]]; then prerelease=true; fi
-          if [ "$prerelease" = "false" ] && [ "$TARGET_BRANCH" != "main" ]; then
-            echo "::error::Stable releases can only be created from main. Use a pre-release version (e.g. $VERSION-rc.1) on stage. $guide"
-            exit 1
-          fi
-          {
-            echo "tag=$tag"
-            echo "version=$VERSION"
-            echo "prerelease=$prerelease"
-            echo "sha=$(git rev-parse HEAD)"
-          } >> "$GITHUB_OUTPUT"
-
-  tests:
-    name: Build and test
-    needs: validate
-    # A called workflow can't have more permissions than its caller, so grant what its report job asks for.
-    permissions:
-      contents: read
-      checks: write
-      pull-requests: write
-    uses: ./.github/workflows/build-and-test.yml
-    with:
-      # Test the exact commit that will be tagged, not the branch the workflow was started from.
-      ref: ${{ needs.validate.outputs.sha }}
-
   release:
-    name: Publish release
-    needs: [validate, tests]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
       contents: write
-    steps:
-      - name: Check out release commit
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.validate.outputs.sha }}
-
-      - name: Build release notes
-        env:
-          VERSION: ${{ needs.validate.outputs.version }}
-          EXTRA_NOTES: ${{ inputs.notes }}
-        run: |
-          # Use the "## [<version>]" CHANGELOG section if present, otherwise "## [Unreleased]".
-          extract() {
-            awk -v heading="## [$1]" '
-              index($0, heading) == 1 { found = 1; next }
-              found && /^## \[/ { exit }
-              found { print }
-            ' CHANGELOG.md
-          }
-          section="$(extract "$VERSION")"
-          [ -z "${section//[[:space:]]/}" ] && section="$(extract "Unreleased")"
-          {
-            if [ -n "$EXTRA_NOTES" ]; then
-              printf '%s\n\n' "$EXTRA_NOTES"
-            fi
-            if [ -n "${section//[[:space:]]/}" ]; then
-              echo "## Changelog"
-              printf '%s\n' "$section"
-            fi
-          } > release-notes.md
-          cat release-notes.md
-
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.validate.outputs.tag }}
-          SHA: ${{ needs.validate.outputs.sha }}
-          TITLE: ${{ inputs.title }}
-          PRERELEASE: ${{ needs.validate.outputs.prerelease }}
-          DRAFT: ${{ inputs.draft }}
-          GENERATE_NOTES: ${{ inputs.generate_notes }}
-        run: |
-          args=(--target "$SHA" --title "${TITLE:-$TAG}" --notes-file release-notes.md)
-          if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
-          if [ "$DRAFT" = "true" ]; then args+=(--draft); fi
-          if [ "$GENERATE_NOTES" = "true" ]; then args+=(--generate-notes); fi
-          gh release create "$TAG" "${args[@]}"
-          {
-            echo "## Release $TAG"
-            echo "- Commit: \`$SHA\`"
-            echo "- Pre-release: $PRERELEASE (draft: $DRAFT)"
-          } >> "$GITHUB_STEP_SUMMARY"
+      checks: write
+      pull-requests: write
+    uses: shiva-vashi/shared-workflows/.github/workflows/create-release.yml@v1
+    with:
+      version: ${{ inputs.version }}
+      target_branch: ${{ inputs.target_branch }}
+      title: ${{ inputs.title }}
+      notes: ${{ inputs.notes }}
+      generate_notes: ${{ inputs.generate_notes }}
+      draft: ${{ inputs.draft }}
+      python_version: "3.14"   # match the Build and Test caller

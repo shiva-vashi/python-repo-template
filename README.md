@@ -68,7 +68,7 @@ flowchart TD
 | 7 | Smoke test | Local | `uv run python -m order_sync run word-count --now` | `var/output/<run_id>/word_counts.json` |
 | 8 | Commit and push `main` | Local | Update the README description and status, then `git add -A`, `git commit -m "Initialise order-sync from template"`, `git push` | `main` holds the renamed project, `uv.lock` and `.github/template.json` included |
 | 9 | Create `stage` | Local | `git push origin main:stage` | The branch every pull request, Dependabot and the template sync target |
-| 10 | Protect the branches | GitHub › Settings › Rules | A ruleset for `stage` and one for `main`: require pull requests and the `Lint, types and tests` check; on `main` also `Source must be stage` | Nothing reaches `main` except from `stage` |
+| 10 | Protect the branches | GitHub › Settings › Rules | A ruleset for `stage` and one for `main`: require pull requests and the `ci / Lint, types and tests` check; on `main` also `branch-rule / Source must be stage` and `version-bump / Version bumped` | Nothing reaches `main` except from `stage` |
 | 11 | Turn on security and merging | GitHub › Settings | Dependabot security updates, **Allow auto-merge** | Dependabot pull requests merge once green |
 | 12 | Add the sync secret | GitHub › Settings › Secrets | `TEMPLATE_SYNC_TOKEN` ([Updating from the template](docs/template/updating-from-the-template.md#setup)) | Template updates arrive as pull requests into `stage` |
 | 13 | Build the first task | Local | A feature branch off `stage`, a task ([Adding a task](docs/template/adding-a-task.md)), a `CHANGELOG.md` entry, then a pull request into `stage` | The PR body fills itself; CI and the test report run |
