@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **VS Code tasks and debug configurations:** `.vscode/tasks.json` runs the development commands (sync, lint,
+  format, type check, tests, pre-commit) and starts the API, web UI and worker; *Check everything* runs what CI
+  runs. `.vscode/launch.json` debugs the API, web UI, worker, any console command, and tests from the **Testing**
+  view. Both are now committed (`.gitignore` lets them through). See
+  [VS Code](docs/reference/development-commands.md#vs-code).
 - **Version bump check:** pull requests into `main` now fail unless `[project].version` in `pyproject.toml` is a
   higher `MAJOR.MINOR.PATCH` version than on the base branch. The result appears in the pull request's checks
   section; see [Releasing](docs/operations/releasing.md).

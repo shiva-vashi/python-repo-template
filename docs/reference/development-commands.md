@@ -1,6 +1,6 @@
 ---
 title: Development commands
-last_updated: 2026-12-13
+last_updated: 2026-12-17
 ---
 
 # Development commands
@@ -30,6 +30,25 @@ Application Control can block. ruff runs as its own signed binary.
 | Add a runtime package | `uv add <package>` |
 | Add a dev tool | `uv add --dev <package>` |
 | Check `uv.lock` matches `pyproject.toml` | `uv lock --check` |
+
+## VS Code
+
+`.vscode/` is committed with four files, and `scripts/init_project.py` renames the package in them like everywhere
+else. Install the recommended extensions when VS Code offers them (`extensions.json`: Python, Ruff, Mypy).
+
+- **`settings.json`:** uses `.venv\Scripts\python.exe` as the interpreter, finds the tests in `tests/` for the
+  **Testing** view, and formats Python with Ruff on save.
+- **`tasks.json`** (**Terminal › Run Task**): the commands above as tasks, *Sync environment*, *Lint*, *Format*,
+  *Format check*, *Type check*, *Tests* (the default test task), *Tests with coverage*, *Unit tests* and
+  *Pre-commit (all files)*, plus *Check everything*, which runs lint, format check, type check and tests with
+  coverage in order, as CI does (the default build task, **Ctrl+Shift+B**). *Start API*, *Start web* and
+  *Start worker* run the app with `APP_ENV=dev`; stop them with the terminal's trash icon.
+- **`launch.json`** (**Run and Debug**, **F5**): *API*, *Web* and *Worker* start the app under the debugger with
+  `APP_ENV=dev` (*Worker* follows the task processes it starts); *Console command* asks for the arguments, e.g.
+  `run word-count --now`; *Debug tests* is what **Debug Test** in the **Testing** view uses, and steps
+  into library code too.
+
+Other files under `.vscode/` stay ignored, so your own settings aren't committed.
 
 ## CI
 
