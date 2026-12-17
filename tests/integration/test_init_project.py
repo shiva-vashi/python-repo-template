@@ -48,7 +48,19 @@ def test_init_project_new_copy_passes_every_check(tmp_path: Path) -> None:
     project = copy_repo(tmp_path / "project")
 
     # Act
-    init = run([sys.executable, "scripts/init_project.py", "--name", "e2e-demo", "--owner", "@e2e-org/team"], project)
+    init = run(
+        [
+            sys.executable,
+            "scripts/init_project.py",
+            "--name",
+            "e2e-demo",
+            "--owner",
+            "@e2e-org/team",
+            "--description",
+            "An end-to-end demo",
+        ],
+        project,
+    )
 
     # Assert
     assert init.returncode == 0, init.stdout + init.stderr

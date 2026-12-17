@@ -3,7 +3,8 @@ names for the template sync. Standard library only, so it runs before `uv sync`.
 
 Run it once, from a clean git tree:
 
-    python scripts/init_project.py --name order-sync --owner @shiva-vashi/orders [--package order_sync] [--dry-run]
+    python scripts/init_project.py --name order-sync --owner @shiva-vashi/orders [--package order_sync]
+        [--description "Sync orders from the shop to the ledger"] [--dry-run]
 
 The template-sync workflow runs it again with --remap: the template's files arrive under src/app_template/, and
 --remap moves them onto the project's package and renames the names in them (see
@@ -19,7 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -53,6 +54,8 @@ NAME_PATTERN = re.compile(rf"(?<![\w-]){TEMPLATE_NAME}(?![\w-])")
 TITLE_PATTERN = re.compile(r"\A# .*$", re.MULTILINE)
 COPYRIGHT_PATTERN = re.compile(r"^Copyright \(c\) \d{4} (?P<holder>.+)$", re.MULTILINE)
 OWNER_PLACEHOLDER = "@OWNER"
+DESCRIPTION_PATTERN = re.compile(r'^description = ".*"$', re.MULTILINE)  # [project].description in pyproject.toml
+MANIFEST = "task-manifest.json"  # the ActionHub task manifest: its app.description is the project's description
 
 CHANGELOG = f"""# Changelog
 
@@ -120,6 +123,13 @@ def owner_name(value: str) -> str:
     return value
 
 
+def description_text(value: str) -> str:
+    value = value.strip()
+    if not value or not value.isprintable():
+        raise argparse.ArgumentTypeError(f'{value!r}: use one line of text, e.g. "Sync orders to the ledger"')
+    return value
+
+
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="init_project.py", description="Rename the template's package, command and app for a new project."
@@ -128,6 +138,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--package", type=package_name, help="import package (default: the name with _ for -)")
     parser.add_argument("--owner", type=owner_name, help="CODEOWNERS owner, e.g. @shiva-vashi/orders")
     parser.add_argument("--holder", help="LICENSE copyright holder (default: keep the template's)")
+    parser.add_argument(
+        "--description",
+        type=description_text,
+        help="one line on what the project does, for pyproject.toml and the ActionHub manifest (default: keep)",
+    )
     parser.add_argument("--dry-run", action="store_true", help="list the changes without writing anything")
     parser.add_argument("--force", action="store_true", help="run on a dirty git tree, or outside git")
     parser.add_argument(
@@ -176,13 +191,21 @@ def renamed_edits(root: Path, names: Names, skip: str | None = None) -> dict[str
     return edits
 
 
-def init_plan(root: Path, names: Names, owner: str, holder: str | None, uv: bool) -> Plan:
+def init_plan(  # noqa: PLR0913 - one parameter per option
+    root: Path, names: Names, owner: str, holder: str | None, *, uv: bool, description: str | None = None
+) -> Plan:
     plan = Plan(edits=renamed_edits(root, names), uv=uv)
-    for relative, change in (
+    changes: list[tuple[str, Callable[[str], str]]] = [
         ("README.md", lambda text: TITLE_PATTERN.sub(f"# {names.name}", text, count=1)),
         ("LICENSE", lambda text: license_text(text, holder)),
         (".github/CODEOWNERS", lambda text: text.replace(OWNER_PLACEHOLDER, owner)),
-    ):
+    ]
+    if description is not None:
+        changes += [
+            ("pyproject.toml", lambda text: pyproject_description(text, description)),
+            (MANIFEST, lambda text: manifest_description(text, description)),
+        ]
+    for relative, change in changes:
         path = root / relative
         if path.is_file():
             text = plan.edits.get(relative, path.read_text(encoding="utf-8"))
@@ -194,6 +217,22 @@ def init_plan(root: Path, names: Names, owner: str, holder: str | None, uv: bool
     plan.writes[MARKER] = json.dumps(marker, indent=2) + "\n"
     plan.writes["CHANGELOG.md"] = CHANGELOG
     return plan
+
+
+def pyproject_description(text: str, description: str) -> str:
+    """`text` (pyproject.toml) with its first `description = "..."` line set to `description`. A JSON string is
+    also a valid TOML basic string."""
+    line = f"description = {json.dumps(description, ensure_ascii=False)}"
+    return DESCRIPTION_PATTERN.sub(lambda _: line, text, count=1)
+
+
+def manifest_description(text: str, description: str) -> str:
+    """`text` (task-manifest.json) with app.description set, written the way the app's `manifest` command writes it."""
+    manifest = json.loads(text)
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("app"), dict):
+        return text
+    manifest["app"]["description"] = description
+    return json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
 
 
 def license_text(text: str, holder: str | None) -> str:
@@ -291,7 +330,7 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
         else:
             names = Names(name=args.name, package=args.package)
             check_can_init(root, names, force=args.force, dry_run=args.dry_run)
-            plan = init_plan(root, names, args.owner, args.holder, uv=not args.no_uv)
+            plan = init_plan(root, names, args.owner, args.holder, uv=not args.no_uv, description=args.description)
         for line in plan.describe():
             print(line)
         if args.dry_run:

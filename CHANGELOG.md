@@ -9,6 +9,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **ActionHub task contract:** every project made from the template can be run from ActionHub, the shared task portal,
+  once it's listed in ActionHub's `contract/repos.json`. A new `manifest` console command writes
+  `task-manifest.json` from the task registry (each task as `run <task> --params {inputs_json} --now`, its inputs
+  from its `params` model). When ActionHub starts a run (`ACTIONHUB_RUN_ID` and `ACTIONHUB_EVENTS_FILE` set), the run
+  appends progress events, with each `ctx.step()` as one item, and logs under ActionHub's run ID. Without those
+  variables nothing changes. `contract/actionhub/` keeps a copy of the contract, and
+  `tests/unit/test_actionhub_contract.py` fails when the manifest is invalid or out of date. New dev dependencies:
+  `jsonschema` and `rfc3339-validator`. `task-manifest.json` is never synced from the template. **After adding or
+  changing a task, run** `uv run python -m app_template manifest --output task-manifest.json`. See
+  [ActionHub](docs/operations/actionhub.md). **In a project, on the sync branch that brings this change:** add
+  `task-manifest.json` to `.templatesyncignore`; run `uv add --dev "jsonschema>=4" "rfc3339-validator>=0.1.4"`
+  (`pyproject.toml` isn't synced); give every task input a `Field(description=...)`, or keep the task out with
+  `in_manifest=False`; then rewrite the manifest. Steps:
+  [The sync that brings ActionHub support](docs/template/updating-from-the-template.md#the-sync-that-brings-actionhub-support).
+- **`in_manifest` task option:** `@REGISTRY.task(..., in_manifest=False)` keeps an internal task, a task that needs a
+  scope, or one whose inputs the contract can't express out of the ActionHub task manifest. `manifest` exits `1`
+  when no task is left listed, since the contract needs one.
+- **`init_project.py --description`:** sets `[project].description` in `pyproject.toml` and `app.description` in
+  `task-manifest.json`, so a new project's manifest describes the project from its first commit. Without it, the
+  template's description stays until you change it and rewrite the manifest.
 - **VS Code tasks and debug configurations:** `.vscode/tasks.json` runs the development commands (sync, lint,
   format, type check, tests, pre-commit) and starts the API, web UI and worker; *Check everything* runs what CI
   runs. `.vscode/launch.json` debugs the API, web UI, worker, any console command, and tests from the **Testing**

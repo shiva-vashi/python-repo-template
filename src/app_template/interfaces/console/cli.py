@@ -6,10 +6,12 @@ line on stderr and exit 1; `run --now` and `run --wait` exit with the run's code
 
 import dataclasses
 import json
+import os
 import signal
 import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
+from importlib.metadata import metadata
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -27,10 +29,14 @@ from app_template.core.tasking import (
     RunStatus,
     StepRecord,
 )
+from app_template.core.tasking.actionhub import RUN_ID_VARIABLE
+from app_template.core.tasking.manifest import INPUTS_JSON, build_manifest
 
 PROG_NAME = "app-template"
 SOURCE = "console"
 QUIET = "WARNING"  # console level for commands whose output is their result
+# How ActionHub starts the console, from the repository root (python -m: Application Control can block .venv's .exe)
+ACTIONHUB_COMMAND = ("uv", "run", "python", "-m", "app_template")
 
 cli = typer.Typer(name=PROG_NAME, no_args_is_help=True, add_completion=False, help=__doc__.split("\n")[0])
 config_cli = typer.Typer(no_args_is_help=True, help="Show the config.")
@@ -84,11 +90,14 @@ def options(
         Path | None, typer.Option("--config-dir", help="Config folder (default: APP_CONFIG_DIR, else ./configs)")
     ] = None,
     tracking_id: Annotated[
-        str | None, typer.Option("--tracking-id", help="Tracking ID to log under (default: a new one)")
+        str | None,
+        typer.Option("--tracking-id", help="Tracking ID to log under (default: ACTIONHUB_RUN_ID, else a new one)"),
     ] = None,
 ) -> None:
     if tracking_id is not None and accept_tracking_id(tracking_id) is None:
         raise typer.BadParameter("use up to 128 letters, digits and . _ : -", param_hint="--tracking-id")
+    if tracking_id is None:  # started by ActionHub: log under its run ID, so the logs match its run
+        tracking_id = accept_tracking_id(os.environ.get(RUN_ID_VARIABLE))
     ctx.obj = Options(environment=env, config_dir=config_dir, tracking_id=tracking_id)
 
 
@@ -315,6 +324,36 @@ def worker(ctx: typer.Context) -> None:
 def run_claimed(run_id: Annotated[str, typer.Argument(help="Run ID")]) -> int:
     """A run's own process, started by the worker."""
     return tasks.run_claimed(run_id)
+
+
+# ActionHub
+
+
+@cli.command("manifest")
+def manifest(
+    output: Annotated[
+        Path | None, typer.Option("--output", help="Write it to this file instead of printing it")
+    ] = None,
+) -> None:
+    """The ActionHub task manifest: every task, its inputs and how ActionHub runs it."""
+    text = json.dumps(task_manifest(), indent=2, ensure_ascii=False) + "\n"
+    if output is None:
+        typer.echo(text, nl=False)
+        return
+    output.write_text(text, encoding="utf-8", newline="\n")
+    typer.echo(f"Wrote {output}")
+
+
+def task_manifest() -> dict[str, Any]:
+    """Every registered task as `run <task> --params <inputs as JSON> --now`, so ActionHub's run is this process."""
+    return build_manifest(
+        tasks.REGISTRY,
+        name=PROG_NAME,
+        description=metadata(PROG_NAME)["Summary"],
+        command=ACTIONHUB_COMMAND,
+        task_argv=lambda name: ["run", name, "--params", INPUTS_JSON, "--now"],
+        dry_run_args=["--dry-run"],
+    )
 
 
 # Config and database

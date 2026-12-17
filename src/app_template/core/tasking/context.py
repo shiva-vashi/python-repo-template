@@ -9,7 +9,8 @@ folder, and records each step in task_steps.
         return {"rows": len(rows)}
 
 A step first checks whether the run was asked to cancel, and raises TaskCancelledError if so, so a cancelled run stops
-at the next step boundary. Long steps can call ctx.check_cancelled() themselves.
+at the next step boundary. Long steps can call ctx.check_cancelled() themselves. When ActionHub started the run, each
+step is also one ActionHub item (item.started, item.finished, run.progress).
 """
 
 import time
@@ -22,6 +23,7 @@ from typing import TYPE_CHECKING
 from app_template.core.config import LoadedConfig
 from app_template.core.exceptions import TaskCancelledError
 from app_template.core.logging import Category, ErrorInfo, LogContext
+from app_template.core.tasking.actionhub import ActionHubEvents
 from app_template.core.tasking.models import RunRecord, StepStatus
 
 if TYPE_CHECKING:
@@ -35,6 +37,7 @@ class TaskContext:
     config: LoadedConfig
     output_dir: Path  # <output_dir>/<run_id>: created before the task starts
     store: RunStore
+    events: ActionHubEvents | None = None  # set when ActionHub started the run
 
     @property
     def dry_run(self) -> bool:
@@ -51,6 +54,8 @@ class TaskContext:
         Yields the step's log context, to pass to everything the step calls."""
         self.check_cancelled()
         seq = self.store.step_started(self.run.run_id, self.run.attempt, name)
+        if self.events:
+            self.events.item_started(name)
         started = time.perf_counter()
 
         def elapsed() -> float:
@@ -63,6 +68,8 @@ class TaskContext:
             self.store.step_finished(
                 self.run.run_id, seq, StepStatus.CANCELLED, duration_ms=elapsed(), error_code="cancelled"
             )
+            if self.events:
+                self.events.item_finished(name, "failed", error="Cancelled", error_code="cancelled")
             raise
         except BaseException as exc:
             info = ErrorInfo.from_exception(exc, with_stack=False)
@@ -74,8 +81,12 @@ class TaskContext:
                 error_code=info.code,
                 error_message=info.message,
             )
+            if self.events:
+                self.events.item_finished(name, "failed", error=info.message or info.code, error_code=info.code)
             raise
         self.store.step_finished(self.run.run_id, seq, StepStatus.SUCCEEDED, duration_ms=elapsed())
+        if self.events:
+            self.events.item_finished(name, "succeeded")
 
 
 type Step = tuple[str, Callable[[TaskContext, LogContext], None]]

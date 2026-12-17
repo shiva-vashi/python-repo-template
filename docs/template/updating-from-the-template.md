@@ -1,6 +1,6 @@
 ---
 title: Updating from the template
-last_updated: 2026-12-12
+last_updated: 2026-12-17
 ---
 
 # Updating from the template
@@ -68,7 +68,35 @@ git pathspec: a folder name covers everything in it, and `*` also matches `/`.
 | `configs/config.*.json`, `configs/scopes`, `configs/secrets.template.json` | the project's settings and secret keys (`config.json`, which lists every key, is synced) |
 | `src/*/bootstrap.py`, `src/*/tasks.py`, `src/*/ops/*`, `src/*/services/*`, `src/*/utilities/*`, `src/*/resources/*` | the project's features and wiring |
 | `tests/unit/ops`, `tests/unit/test_tasks.py`, `iac` | the project's tests and infrastructure |
+| `task-manifest.json` | the project's ActionHub task manifest, generated from its own tasks |
 
 Everything else is shared and synced: `core/`, `interfaces/`, `main.py`, the shared tests, `docs/`, `scripts/`,
 `.github/workflows/` and the tool configs. Add the project's own paths at the end of the file. The sync never
 changes `.templatesyncignore` itself, so a project keeps its own list; copy new template entries by hand.
+
+## The sync that brings ActionHub support
+
+Projects created before the template followed ActionHub's task contract get it in one sync pull request
+([ActionHub](../operations/actionhub.md)). Its CI fails until you do these steps on the sync branch:
+
+1. Add `task-manifest.json` to `.templatesyncignore`, so later syncs leave the project's manifest alone. This sync
+   has already brought the template's, which lists `word-count`.
+2. Add the contract tests' dev dependencies to `pyproject.toml`, then lock and sync:
+
+   ```powershell
+   uv add --dev "jsonschema>=4" "rfc3339-validator>=0.1.4"
+   ```
+
+3. Make every task fit the contract. Give each `params` field a `Field(description=...)`, and use only strings,
+   numbers, booleans, enums and lists of those. Mark a task ActionHub shouldn't run with `in_manifest=False` in
+   `@REGISTRY.task(...)`: an internal task, a task that needs a scope, or one whose inputs the contract can't
+   express. Leave at least one task listed.
+4. Rewrite the manifest, then run the contract tests:
+
+   ```powershell
+   uv run python -m <package> manifest --output task-manifest.json
+   uv run python -m pytest tests/unit/test_actionhub_contract.py
+   ```
+
+5. To run the project's tasks from ActionHub, list it in ActionHub's `contract/repos.json`
+   ([Registering a project](../operations/actionhub.md#registering-a-project)).

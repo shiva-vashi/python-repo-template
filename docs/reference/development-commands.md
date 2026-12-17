@@ -30,6 +30,8 @@ Application Control can block. ruff runs as its own signed binary.
 | Add a runtime package | `uv add <package>` |
 | Add a dev tool | `uv add --dev <package>` |
 | Check `uv.lock` matches `pyproject.toml` | `uv lock --check` |
+| Rewrite the ActionHub task manifest | `uv run python -m app_template manifest --output task-manifest.json` |
+| ActionHub contract tests only | `uv run python -m pytest tests/unit/test_actionhub_contract.py` |
 
 ## VS Code
 

@@ -23,3 +23,7 @@ class InvalidRunStateError(AppError):
 
 class UnknownTaskError(AppError):
     """No task is registered under the given name."""
+
+
+class ManifestError(AppError):
+    """A task can't be described in the ActionHub task manifest: an input the contract can't express, say."""

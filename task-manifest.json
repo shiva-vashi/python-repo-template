@@ -1,0 +1,52 @@
+{
+  "schema_version": "1",
+  "app": {
+    "name": "app-template",
+    "description": "Python application template: layered config, traceable logging, and a queued, locked task runner."
+  },
+  "invoke": {
+    "command": [
+      "uv",
+      "run",
+      "python",
+      "-m",
+      "app_template"
+    ],
+    "dry_run_args": [
+      "--dry-run"
+    ],
+    "exit_codes": {
+      "0": "succeeded",
+      "1": "failed",
+      "2": "crashed",
+      "3": "busy",
+      "4": "cancelled"
+    }
+  },
+  "tasks": [
+    {
+      "name": "word-count",
+      "description": "Count the words in the input files matching a pattern and write word_counts.json",
+      "argv": [
+        "run",
+        "word-count",
+        "--params",
+        "{inputs_json}",
+        "--now"
+      ],
+      "inputs": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "default": "*.txt",
+            "description": "Glob under the input folder",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "supports_dry_run": true
+    }
+  ]
+}

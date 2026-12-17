@@ -1,6 +1,6 @@
 ---
 title: Adding a task
-last_updated: 2026-12-12
+last_updated: 2026-12-17
 ---
 
 # Adding a task
@@ -42,7 +42,8 @@ def run_word_count(ctx: TaskContext, files: FileSource, params: WordCountParams)
     ...
 ```
 
-- The inputs are a pydantic model with `extra="forbid"`; the field descriptions show up in `tasks` and `GET /tasks`.
+- The inputs are a pydantic model with `extra="forbid"`; the field descriptions show up in `tasks` and `GET /tasks`,
+  and in ActionHub's form for the task. Give every field a description: the task manifest needs one.
 - Wrap each stage in `ctx.step("<name>")`: it checks for a cancel, records the step and times it. In long loops call
   `ctx.check_cancelled()`. Pass the step's `log` to whatever the step calls.
 - Write files under `ctx.output_dir` (`<output_dir>/<run_id>`); skip side effects when `ctx.dry_run`.
@@ -96,8 +97,18 @@ pick the task up from the registry with no changes. Options:
 | `priority` | `0` | the run's priority when the caller gives none (higher runs first) |
 | `max_attempts` | `tasks.max_attempts` | attempts for a retryable failure |
 | `timeout_seconds` | `tasks.timeout_seconds` | terminate a run that takes longer |
+| `in_manifest` | `True` | list the task in the ActionHub task manifest; `False` keeps an internal task out |
 
 See [Tasks](../operations/tasks.md) for how runs are queued, retried and cancelled.
+
+Then rewrite the ActionHub task manifest, and commit it with the task. A contract test fails until you do:
+
+```powershell
+uv run python -m app_template manifest --output task-manifest.json
+```
+
+A task with `needs_scope=True`, or an input that isn't a string, number, boolean, enum or list of those, can't be
+listed: register it with `in_manifest=False`. See [ActionHub](../operations/actionhub.md#the-task-manifest).
 
 ## 5. Add tables (only if the feature keeps its own)
 

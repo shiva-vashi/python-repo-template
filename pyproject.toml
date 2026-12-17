@@ -35,6 +35,10 @@ dev = [
     # FastAPI's TestClient
     "httpx>=0.29",
     "pre-commit>=4.7",
+    # ActionHub contract tests (tests/unit/test_actionhub_contract.py): contract/actionhub/validate.py checks the task
+    # manifest and progress events with jsonschema; rfc3339-validator lets it check the events' date-time.
+    "jsonschema>=4",
+    "rfc3339-validator>=0.1.4",
 ]
 
 [build-system]

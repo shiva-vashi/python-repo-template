@@ -30,4 +30,7 @@ tests/unit/ops
 tests/unit/test_tasks.py
 iac
 
+# The project's ActionHub task manifest: generated from its own tasks
+task-manifest.json
+
 # The project's own paths

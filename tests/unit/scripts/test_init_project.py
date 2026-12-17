@@ -126,6 +126,71 @@ def test_main_init_without_holder_keeps_license_holder(tmp_path: Path) -> None:
     assert f"Copyright (c) {datetime.now(UTC).year} Shiva-Vashi\n" in read(root, "LICENSE")
 
 
+PYPROJECT = 'name = "app-template"\ndescription = "Python application template."\n'
+MANIFEST = {
+    "schema_version": "1",
+    "app": {"name": "app-template", "description": "Python application template."},
+    "invoke": {"command": ["uv", "run", "python", "-m", "app_template"]},
+}
+
+
+def test_main_init_description_sets_pyproject_and_manifest(tmp_path: Path) -> None:
+    # Arrange
+    root = make_template(tmp_path)
+    write(root, "pyproject.toml", PYPROJECT)
+    write(root, "task-manifest.json", json.dumps(MANIFEST, indent=2) + "\n")
+    description = 'Sync "orders" to the ledger at the café'
+
+    # Act
+    code = init_project.main([*ARGS, "--description", f"  {description} ", "--force"], root=root)
+
+    # Assert
+    assert code == 0
+    assert read(root, "pyproject.toml") == (
+        'name = "order-sync"\ndescription = "Sync \\"orders\\" to the ledger at the café"\n'
+    )
+    manifest = read(root, "task-manifest.json")
+    assert (
+        manifest
+        == json.dumps(
+            {
+                **MANIFEST,
+                "app": {"name": "order-sync", "description": description},
+                "invoke": {"command": ["uv", "run", "python", "-m", "order_sync"]},
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+        + "\n"
+    )
+
+
+def test_main_init_without_description_keeps_it(tmp_path: Path) -> None:
+    # Arrange
+    root = make_template(tmp_path)
+    write(root, "pyproject.toml", PYPROJECT)
+    write(root, "task-manifest.json", json.dumps(MANIFEST, indent=2) + "\n")
+
+    # Act
+    init_project.main([*ARGS, "--force"], root=root)
+
+    # Assert
+    assert 'description = "Python application template."' in read(root, "pyproject.toml")
+    assert json.loads(read(root, "task-manifest.json"))["app"]["description"] == "Python application template."
+
+
+def test_main_init_description_leaves_manifest_without_app_alone(tmp_path: Path) -> None:
+    # Arrange
+    root = make_template(tmp_path)
+    write(root, "task-manifest.json", "[]\n")
+
+    # Act
+    init_project.main([*ARGS, "--description", "Sync orders", "--force"], root=root)
+
+    # Assert
+    assert read(root, "task-manifest.json") == "[]\n"
+
+
 def test_main_init_leaves_kept_skipped_and_binary_files_alone(tmp_path: Path) -> None:
     # Arrange
     root = make_template(tmp_path)
@@ -319,6 +384,8 @@ def test_main_init_existing_target_package_refuses(tmp_path: Path, capsys: pytes
         ["--name", "order-sync", "--owner", "@me", "--package", "Orders"],
         ["--name", "order-sync"],
         ["--owner", "@me"],
+        ["--name", "order-sync", "--owner", "@me", "--description", "  "],
+        ["--name", "order-sync", "--owner", "@me", "--description", "two\nlines"],
     ],
 )
 def test_main_bad_arguments_exit_2(tmp_path: Path, args: list[str]) -> None:

@@ -1,6 +1,6 @@
 ---
 title: Creating a project
-last_updated: 2026-12-13
+last_updated: 2026-12-17
 ---
 
 # Creating a project
@@ -27,8 +27,8 @@ Pick the names, e.g. project `order-sync` (the command too) and package `order_s
 `_` for `-`). Preview, then run:
 
 ```powershell
-uv run --no-project python scripts/init_project.py --name order-sync --owner @shiva-vashi/orders --dry-run
-uv run --no-project python scripts/init_project.py --name order-sync --owner @shiva-vashi/orders
+uv run --no-project python scripts/init_project.py --name order-sync --owner @shiva-vashi/orders --description "Sync orders from the shop to the ledger" --dry-run
+uv run --no-project python scripts/init_project.py --name order-sync --owner @shiva-vashi/orders --description "Sync orders from the shop to the ledger"
 ```
 
 | Option | Does |
@@ -37,6 +37,7 @@ uv run --no-project python scripts/init_project.py --name order-sync --owner @sh
 | `--package` | import package (default from `--name`); not a keyword or a standard library module |
 | `--owner` | the `CODEOWNERS` owner: a user or `@org/team` |
 | `--holder` | the `LICENSE` copyright holder (default: keep `Shiva-Vashi`) |
+| `--description` | one line on what the project does: `[project].description` in `pyproject.toml` and `app.description` in `task-manifest.json`, which ActionHub shows (default: keep the template's) |
 | `--dry-run` | list the changes, write nothing |
 | `--force` | run on a dirty git tree, or outside git |
 | `--no-uv` | skip `uv lock`, `uv sync` and `ruff format .` at the end |
@@ -49,6 +50,7 @@ It refuses to run twice (it writes `.github/template.json`) and refuses uncommit
 | Project and command | `app-template` | `<name>`: `pyproject.toml`, `PROG_NAME`, docs, `scripts/*.ps1` |
 | App and service name | `app_template` | `<package>`: `app.name`, `logging.service_name` |
 | README title, owner, licence | `# app_template`, `@OWNER`, `Copyright (c) <year> Shiva-Vashi` | `# <name>`, `--owner`, this year and `--holder` |
+| Description | the template's, in `pyproject.toml` and `task-manifest.json` | `--description`, when given |
 | `CHANGELOG.md` | the template's history | an empty `[Unreleased]` section |
 | Template names kept | `.github/template.json` | `{"template", "name", "package"}`: read by the [template sync](updating-from-the-template.md) |
 
@@ -90,7 +92,9 @@ All must pass before the first commit; CI runs the same checks
 
 ## 5. Finish the repository
 
-- Update `README.md`'s description and status.
+- Update `README.md`'s description and status. If you didn't pass `--description`, set `[project].description` in
+  `pyproject.toml`, run `uv sync`, and rewrite `task-manifest.json`
+  ([ActionHub](../operations/actionhub.md#the-task-manifest)): the contract test fails until you do.
 - Create the `stage` branch from `main` and push it (`git push origin main:stage`). Dependabot, the template sync
   and every pull request target it ([Branches](../reference/development-commands.md#branches)).
 - In **Settings**: add a ruleset for `stage` and one for `main` (pull requests, the `ci / Lint, types and tests` check,
@@ -99,4 +103,7 @@ All must pass before the first commit; CI runs the same checks
 - Add the `TEMPLATE_SYNC_TOKEN` secret so template updates arrive
   ([Updating from the template](updating-from-the-template.md#setup)).
 - Remove the `word-count` example once the first real task exists, or keep it as a reference
-  ([Adding a task](adding-a-task.md)).
+  ([Adding a task](adding-a-task.md)). Rewrite `task-manifest.json` either way.
+- Once the first real task exists, list the project in ActionHub's `contract/repos.json`
+  ([Registering a project](../operations/actionhub.md#registering-a-project)). The manifest, progress events and
+  contract tests are already in place.
